@@ -1,0 +1,21 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+.expo/
+coverage/
+
+# One-off scripts with hardcoded DB credentials
+make-admin.js
+remove-admin.js
+list-farmers.js
+list-users.js
+*.tsbuildinfo
+
+# One-off scripts with hardcoded DB credentials
+make-admin.js
+remove-admin.js
+list-farmers.js
+list-users.js
+*.tsbuildinfo

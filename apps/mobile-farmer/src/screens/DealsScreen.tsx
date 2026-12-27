@@ -1,0 +1,645 @@
+import React, { useEffect, useState } from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  FlatList, 
+  TouchableOpacity, 
+  ActivityIndicator, 
+  Alert,
+  Linking,
+  RefreshControl,
+  SafeAreaView,
+  StatusBar,
+  Platform
+} from 'react-native';
+
+declare const process: {
+  env: {
+    EXPO_PUBLIC_API_URL?: string;
+  };
+};
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+
+const TABS = ['All Deals', 'Pending Offers', 'In Escrow', 'Completed'];
+
+export default function DealsScreen({ user }: { user: any }) {
+  const [deals, setDeals] = useState<any[]>([]);
+  const [filteredDeals, setFilteredDeals] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [activeTab, setActiveTab] = useState('All Deals');
+
+  const fetchDeals = async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/products/deals/${user.id}`);
+      const data = await response.json();
+      setDeals(data);
+      applyFilter(data, activeTab);
+    } catch (error) {
+      console.error("Deals fetch error:", error);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDeals();
+  }, []);
+
+  const applyFilter = (data: any[], tab: string) => {
+    if (tab === 'Pending Offers') {
+      setFilteredDeals(data.filter((item) => item.status === 'PENDING'));
+    } else if (tab === 'In Escrow') {
+      setFilteredDeals(data.filter((item) => item.status === 'LOCKED'));
+    } else if (tab === 'Completed') {
+      setFilteredDeals(data.filter((item) => item.status === 'COMPLETED'));
+    } else {
+      setFilteredDeals(data);
+    }
+  };
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    applyFilter(deals, tab);
+  };
+
+  const showAlert = (title: string, message: string, onOk?: () => void) => {
+    if (Platform.OS === 'web') {
+      alert(`${title}: ${message}`);
+      if (onOk) onOk();
+    } else {
+      Alert.alert(title, message, [{ text: "OK", onPress: onOk }]);
+    }
+  };
+
+  const handleComplete = async (transactionId: string) => {
+    const doComplete = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/products/transactions/${transactionId}/complete`, {
+          method: 'PATCH'
+        });
+        if (response.ok) {
+          showAlert("Success! ✅", "Transaction completed and escrow funds released to the seller.");
+          fetchDeals();
+        } else {
+          const errorData = await response.json();
+          showAlert("Action Failed", errorData.message || "Could not complete transaction. Try again.");
+        }
+      } catch (error) {
+        showAlert("Error", "Network issue while completing transaction.");
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(
+        "Confirm Produce Delivery: By confirming, you verify that you have received the shipment in good condition and authorize releasing escrow funds to the seller."
+      );
+      if (confirmed) doComplete();
+    } else {
+      Alert.alert(
+        "Confirm Produce Delivery",
+        "By confirming, you verify that you have received the shipment in good condition and authorize releasing escrow funds to the seller.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Release Escrow Funds", onPress: doComplete }
+        ]
+      );
+    }
+  };
+
+  const handleAcceptOffer = async (transactionId: string) => {
+    const doAccept = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/products/transactions/${transactionId}/accept`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ farmerId: user.id }),
+        });
+        if (response.ok) {
+          showAlert("Offer Accepted ✅", "Funds are now locked in escrow. Contact the buyer to arrange delivery.");
+          fetchDeals();
+        } else {
+          const errorData = await response.json();
+          showAlert("Action Failed", errorData.message || "Could not accept this offer.");
+        }
+      } catch (error) {
+        showAlert("Error", "Network issue while accepting the offer.");
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(
+        "Accept This Offer? Accepting will lock this deal in escrow and automatically decline any other pending offers on this listing."
+      );
+      if (confirmed) doAccept();
+    } else {
+      Alert.alert(
+        "Accept This Offer?",
+        "Accepting will lock this deal in escrow and automatically decline any other pending offers on this listing.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Accept Offer", onPress: doAccept }
+        ]
+      );
+    }
+  };
+
+  const handleRejectOffer = async (transactionId: string) => {
+    const doReject = async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/products/transactions/${transactionId}/reject`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ farmerId: user.id }),
+        });
+        if (response.ok) {
+          showAlert("Offer Declined", "The buyer has been notified.");
+          fetchDeals();
+        } else {
+          const errorData = await response.json();
+          showAlert("Action Failed", errorData.message || "Could not decline this offer.");
+        }
+      } catch (error) {
+        showAlert("Error", "Network issue while declining the offer.");
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(
+        "Decline This Offer? The buyer will be notified that their offer was declined."
+      );
+      if (confirmed) doReject();
+    } else {
+      Alert.alert(
+        "Decline This Offer?",
+        "The buyer will be notified that their offer was declined.",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Decline Offer", style: "destructive", onPress: doReject }
+        ]
+      );
+    }
+  };
+
+  const getStatusBadgeTheme = (status: string) => {
+    switch (status) {
+      case 'PENDING':
+        return { bg: '#DBEAFE', text: '#1D4ED8', label: '🕒 Offer Pending' };
+      case 'LOCKED':
+        return { bg: '#FEF3C7', text: '#D97706', label: '🔒 Funds Escrowed' };
+      case 'COMPLETED':
+        return { bg: '#DCFCE7', text: '#15803D', label: '✅ Completed' };
+      case 'REJECTED':
+        return { bg: '#FEE2E2', text: '#DC2626', label: '❌ Declined' };
+      default:
+        return { bg: '#F1F5F9', text: '#64748B', label: status || 'Pending' };
+    }
+  };
+
+  const renderDeal = ({ item }: any) => {
+    const isBuyer = item.buyerId === user.id;
+    const isFarmer = item.farmerId === user.id;
+    const counterPartyName = isBuyer ? item.farmer?.name : item.buyer?.name;
+    const counterPartyPhone = isBuyer ? item.farmer?.phone : item.buyer?.phone;
+    const statusTheme = getStatusBadgeTheme(item.status);
+
+    return (
+      <View style={styles.dealCard}>
+        {/* Top Header Row */}
+        <View style={styles.dealHeader}>
+          <View style={styles.headerLeft}>
+            <Text style={styles.cropText}>{item.product?.crop || 'Agri Product'}</Text>
+            <View style={styles.roleChip}>
+              <Text style={styles.roleChipText}>{isBuyer ? 'BUYING' : 'SELLING'}</Text>
+            </View>
+          </View>
+
+          <View style={[styles.statusBadge, { backgroundColor: statusTheme.bg }]}>
+            <Text style={[styles.statusText, { color: statusTheme.text }]}>
+              {statusTheme.label}
+            </Text>
+          </View>
+        </View>
+
+        {/* Transaction Amount */}
+        <View style={styles.priceContainer}>
+          <Text style={styles.amountLabel}>
+            {item.status === 'PENDING' ? 'OFFER AMOUNT' : 'TRANSACTION VALUE'}
+          </Text>
+          <Text style={styles.amount}>₦{item.totalAmount?.toLocaleString()}</Text>
+        </View>
+
+        {/* Metadata Details */}
+        <View style={styles.detailsGroup}>
+          <View style={styles.infoRow}>
+            <Text style={styles.label}>{isBuyer ? 'Seller:' : 'Buyer:'}</Text>
+            <Text style={styles.value} numberOfLines={1}>
+              {counterPartyName || 'AgriFlow Member'}
+            </Text>
+          </View>
+
+          {item.product?.location && (
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>Location:</Text>
+              <Text style={styles.value}>📍 {item.product.location}</Text>
+            </View>
+          )}
+        </View>
+
+        {/* Action Buttons */}
+        <View style={styles.actionRow}>
+          <TouchableOpacity 
+            style={styles.contactBtn}
+            onPress={() => {
+              if (counterPartyPhone) {
+                Linking.openURL(`tel:${counterPartyPhone}`);
+              } else {
+                showAlert("Unavailable", "Contact phone number is not available.");
+              }
+            }}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.contactBtnText}>📞 Contact</Text>
+          </TouchableOpacity>
+
+          {/* Farmer: accept/reject a pending offer */}
+          {isFarmer && item.status === 'PENDING' && (
+            <>
+              <TouchableOpacity 
+                style={styles.rejectBtn}
+                onPress={() => handleRejectOffer(item.id)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.rejectBtnText}>Decline</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={styles.completeBtn}
+                onPress={() => handleAcceptOffer(item.id)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.completeBtnText}>Accept Offer</Text>
+              </TouchableOpacity>
+            </>
+          )}
+
+          {/* Buyer: waiting message while offer is pending */}
+          {isBuyer && item.status === 'PENDING' && (
+            <View style={styles.waitingChip}>
+              <Text style={styles.waitingChipText}>Awaiting seller response…</Text>
+            </View>
+          )}
+
+          {/* Buyer: confirm delivery once locked */}
+          {isBuyer && item.status === 'LOCKED' && (
+            <TouchableOpacity 
+              style={styles.completeBtn}
+              onPress={() => handleComplete(item.id)}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.completeBtnText}>Confirm Delivery</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    );
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+      
+      {/* Header */}
+      <View style={styles.headerContainer}>
+        <View>
+          <Text style={styles.title}>Your Deals 🤝</Text>
+          <Text style={styles.subtitle}>Track offers, escrow & purchase history</Text>
+        </View>
+        <View style={styles.dealBadge}>
+          <Text style={styles.dealBadgeText}>{filteredDeals.length}</Text>
+        </View>
+      </View>
+
+      {/* Filter Tabs */}
+      <FlatList
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        data={TABS}
+        keyExtractor={(item) => item}
+        contentContainerStyle={styles.tabContainer}
+        renderItem={({ item: tab }) => {
+          const isActive = activeTab === tab;
+          return (
+            <TouchableOpacity
+              style={[styles.tab, isActive && styles.activeTab]}
+              onPress={() => handleTabChange(tab)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.tabText, isActive && styles.activeTabText]}>
+                {tab}
+              </Text>
+            </TouchableOpacity>
+          );
+        }}
+      />
+
+      {/* List Content */}
+      {loading ? (
+        <View style={styles.centerLoading}>
+          <ActivityIndicator size="large" color="#059669" />
+          <Text style={styles.loadingText}>Fetching your deals...</Text>
+        </View>
+      ) : (
+        <FlatList
+          data={filteredDeals}
+          keyExtractor={(item, index) => item.id ? item.id.toString() : index.toString()}
+          renderItem={renderDeal}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl 
+              refreshing={refreshing} 
+              onRefresh={() => {
+                setRefreshing(true);
+                fetchDeals();
+              }}
+              tintColor="#059669"
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyIcon}>📜</Text>
+              <Text style={styles.emptyTitle}>No Deals Found</Text>
+              <Text style={styles.emptySubtext}>
+                {activeTab === 'All Deals' 
+                  ? "You have no offers, escrow, or past transaction records yet."
+                  : `There are currently no deals categorized under "${activeTab}".`}
+              </Text>
+            </View>
+          }
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { 
+    flex: 1, 
+    backgroundColor: '#F8FAFC' 
+  },
+  headerContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'android' ? 36 : 16,
+    paddingBottom: 12
+  },
+  title: { 
+    fontSize: 28, 
+    fontWeight: '800', 
+    color: '#0F172A',
+    letterSpacing: -0.5
+  },
+  subtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    marginTop: 2
+  },
+  dealBadge: {
+    backgroundColor: '#E2E8F0',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  dealBadgeText: {
+    color: '#334155',
+    fontSize: 13,
+    fontWeight: '800'
+  },
+  tabContainer: {
+    paddingHorizontal: 20,
+    gap: 8,
+    marginBottom: 16
+  },
+  tab: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    backgroundColor: '#E2E8F0',
+    borderRadius: 12,
+    alignItems: 'center'
+  },
+  activeTab: {
+    backgroundColor: '#059669'
+  },
+  tabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569'
+  },
+  activeTabText: {
+    color: 'white'
+  },
+  centerLoading: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '500'
+  },
+  listContent: { 
+    paddingHorizontal: 20,
+    paddingBottom: 40 
+  },
+  dealCard: { 
+    backgroundColor: 'white', 
+    borderRadius: 20, 
+    padding: 16, 
+    marginBottom: 14, 
+    borderWidth: 1, 
+    borderColor: '#E2E8F0',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 2
+  },
+  dealHeader: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'flex-start' 
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1
+  },
+  cropText: { 
+    fontSize: 18, 
+    fontWeight: '700', 
+    color: '#0F172A' 
+  },
+  roleChip: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6
+  },
+  roleChipText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#475569',
+    letterSpacing: 0.5
+  },
+  statusBadge: { 
+    paddingHorizontal: 10, 
+    paddingVertical: 4, 
+    borderRadius: 8 
+  },
+  statusText: { 
+    fontSize: 11, 
+    fontWeight: '700' 
+  },
+  priceContainer: {
+    marginTop: 12,
+    marginBottom: 12,
+    backgroundColor: '#F8FAFC',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#F1F5F9'
+  },
+  amountLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#94A3B8',
+    letterSpacing: 0.5,
+    marginBottom: 2
+  },
+  amount: { 
+    fontSize: 20, 
+    fontWeight: '800', 
+    color: '#059669' 
+  },
+  detailsGroup: {
+    gap: 6,
+    marginBottom: 16
+  },
+  infoRow: { 
+    flexDirection: 'row', 
+    alignItems: 'center' 
+  },
+  label: { 
+    color: '#94A3B8', 
+    fontSize: 13,
+    fontWeight: '500',
+    marginRight: 6,
+    width: 60
+  },
+  value: { 
+    fontWeight: '600', 
+    color: '#1E293B',
+    fontSize: 13,
+    flex: 1
+  },
+  actionRow: { 
+    flexDirection: 'row', 
+    gap: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9'
+  },
+  contactBtn: { 
+    flex: 1, 
+    backgroundColor: '#F8FAFC', 
+    height: 44, 
+    borderRadius: 12, 
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0'
+  },
+  contactBtnText: { 
+    color: '#334155', 
+    fontWeight: '700',
+    fontSize: 13
+  },
+  completeBtn: { 
+    flex: 1.5, 
+    backgroundColor: '#059669', 
+    height: 44, 
+    borderRadius: 12, 
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 2
+  },
+  completeBtnText: { 
+    color: 'white', 
+    fontWeight: '700',
+    fontSize: 13
+  },
+  rejectBtn: {
+    flex: 1,
+    backgroundColor: '#FEF2F2',
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#FECACA'
+  },
+  rejectBtnText: {
+    color: '#DC2626',
+    fontWeight: '700',
+    fontSize: 13
+  },
+  waitingChip: {
+    flex: 1.5,
+    backgroundColor: '#F1F5F9',
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  waitingChipText: {
+    color: '#64748B',
+    fontWeight: '600',
+    fontSize: 12
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+    paddingHorizontal: 20
+  },
+  emptyIcon: {
+    fontSize: 44,
+    marginBottom: 12
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#1E293B',
+    marginBottom: 6
+  },
+  emptySubtext: {
+    fontSize: 13,
+    color: '#94A3B8',
+    textAlign: 'center',
+    lineHeight: 18
+  }
+});

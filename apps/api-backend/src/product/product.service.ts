@@ -1,0 +1,367 @@
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { SmsService } from '../notifications/sms.service';
+import { NotificationService  } from '../notifications/notification.service';
+
+@Injectable()
+export class ProductService {
+  constructor(
+    private prisma: PrismaService,
+    private sms: SmsService,
+    private notifications: NotificationService,
+  ) {}
+
+  // --- MARKETPLACE LOGIC ---
+  async create(data: any) {
+    return this.prisma.product.create({
+      data: {
+        crop: data.crop,
+        quantity: data.quantity,
+        price: data.price,
+        unit: data.unit,
+        location: data.location,
+        farmerId: data.farmerId,
+        images: Array.isArray(data.images) ? data.images : [],
+      },
+    });
+  }
+
+  async findAll() {
+    return this.prisma.product.findMany({
+      where: { status: 'AVAILABLE' },
+      include: {
+        farmer: { select: { name: true, phone: true, location: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async getMyListings(userId: string) {
+    return this.prisma.product.findMany({
+      where: { farmerId: userId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  // Farmer marks their own listing as sold (e.g. sold offline/in person,
+  // outside the app's escrow flow).
+  async markAsSold(productId: string, farmerId: string) {
+    const product = await this.prisma.product.findUnique({ where: { id: productId } });
+    if (!product) throw new NotFoundException('Product not found');
+    if (product.farmerId !== farmerId) {
+      throw new ForbiddenException('You do not own this listing.');
+    }
+    if (product.status !== 'AVAILABLE') {
+      throw new BadRequestException('Only available listings can be marked as sold.');
+    }
+
+    return this.prisma.product.update({
+      where: { id: productId },
+      data: { status: 'SOLD' },
+    });
+  }
+
+  // Farmer removes a listing. True delete if it has no transaction
+  // history at all; otherwise a soft "REMOVED" status to preserve
+  // deal/offer history integrity (Transaction rows reference the product).
+  async removeListing(productId: string, farmerId: string) {
+    const product = await this.prisma.product.findUnique({ where: { id: productId } });
+    if (!product) throw new NotFoundException('Product not found');
+    if (product.farmerId !== farmerId) {
+      throw new ForbiddenException('You do not own this listing.');
+    }
+    if (product.status !== 'AVAILABLE') {
+      throw new BadRequestException('Only available listings can be removed. This one is already locked, sold, or removed.');
+    }
+
+    const transactionCount = await this.prisma.transaction.count({ where: { productId } });
+
+    if (transactionCount === 0) {
+      await this.prisma.product.delete({ where: { id: productId } });
+      return { deleted: true, removed: false, productId };
+    }
+
+    const updated = await this.prisma.product.update({
+      where: { id: productId },
+      data: { status: 'REMOVED' },
+    });
+    return { deleted: false, removed: true, product: updated };
+  }
+
+  // --- OFFER / ESCROW / DEALS LOGIC ---
+
+  // Ensures a Buyer record exists for a given Farmer, using the SAME id
+  // as the Farmer. This lets any registered farmer also act as a buyer
+  // without a separate buyer registration flow, while keeping
+  // Transaction.buyerId consistent with the logged-in user's id
+  // everywhere else in the app (e.g. DealsScreen's isBuyer checks).
+  private async ensureBuyerRecord(farmerId: string) {
+    const farmer = await this.prisma.farmer.findUnique({ where: { id: farmerId } });
+    if (!farmer) throw new NotFoundException('User not found');
+
+    return this.prisma.buyer.upsert({
+      where: { id: farmerId },
+      update: { name: farmer.name, phone: farmer.phone },
+      create: { id: farmerId, name: farmer.name, phone: farmer.phone },
+    });
+  }
+
+  // 1. Buyer places an offer on a product. Product stays AVAILABLE so
+  //    multiple buyers can offer; farmer picks who to accept.
+  async createOffer(productId: string, buyerId: string) {
+    const product = await this.prisma.product.findUnique({
+      where: { id: productId },
+      include: { farmer: true },
+    });
+
+    if (!product) throw new NotFoundException('Product not found');
+    if (product.status !== 'AVAILABLE') {
+      throw new BadRequestException('This product is no longer available.');
+    }
+    if (product.farmerId === buyerId) {
+      throw new BadRequestException('You cannot make an offer on your own listing.');
+    }
+
+    // Auto-create/refresh the matching Buyer record for this user
+    await this.ensureBuyerRecord(buyerId);
+
+    const existingOffer = await this.prisma.transaction.findFirst({
+      where: { productId, buyerId, status: 'PENDING' },
+    });
+    if (existingOffer) {
+      throw new BadRequestException('You already have a pending offer on this product.');
+    }
+
+    const serviceFee = product.price * 0.03; // AgriFlow 3% revenue
+
+    const offer = await this.prisma.transaction.create({
+      data: {
+        productId,
+        buyerId,
+        farmerId: product.farmerId,
+        totalAmount: product.price,
+        serviceFee,
+        status: 'PENDING',
+      },
+    });
+
+    await this.sms.sendSms(
+      product.farmer.phone,
+      `AgriFlow: New offer of ₦${product.price.toLocaleString()} received for your ${product.crop}. Open the app to accept or decline.`,
+    );
+    await this.notifications.create(
+      product.farmerId,
+      `New offer of ₦${product.price.toLocaleString()} received for your ${product.crop}.`,
+      'OFFER_RECEIVED',
+    );
+
+    return offer;
+  }
+
+  // 2. Farmer accepts an offer: locks escrow, marks the product taken,
+  //    and auto-rejects any other pending offers on the same product.
+  async acceptOffer(transactionId: string, farmerId: string) {
+    return await this.prisma.$transaction(async (tx) => {
+      const offer = await tx.transaction.findUnique({
+        where: { id: transactionId },
+        include: { product: true, buyer: true },
+      });
+
+      if (!offer) throw new NotFoundException('Offer not found');
+      if (offer.farmerId !== farmerId) {
+        throw new ForbiddenException('You are not authorized to act on this offer.');
+      }
+      if (offer.status !== 'PENDING') {
+        throw new BadRequestException('This offer is no longer pending.');
+      }
+      if (offer.product.status !== 'AVAILABLE') {
+        throw new BadRequestException('This product has already been committed to another buyer.');
+      }
+
+      const acceptedOffer = await tx.transaction.update({
+        where: { id: transactionId },
+        data: { status: 'LOCKED' },
+      });
+
+      await tx.product.update({
+        where: { id: offer.productId },
+        data: { status: 'PENDING_DELIVERY' },
+      });
+
+      // Auto-reject any other pending offers on this product
+      const otherOffers = await tx.transaction.findMany({
+        where: {
+          productId: offer.productId,
+          status: 'PENDING',
+          id: { not: transactionId },
+        },
+        include: { buyer: true },
+      });
+
+      for (const other of otherOffers) {
+        await tx.transaction.update({
+          where: { id: other.id },
+          data: { status: 'REJECTED' },
+        });
+        await this.sms.sendSms(
+          other.buyer.phone,
+          `AgriFlow: Your offer on this listing was not accepted — it has been secured by another buyer.`,
+        );
+        await this.notifications.create(
+          other.buyerId,
+          `Your offer on ${offer.product.crop} was not accepted — secured by another buyer.`,
+          'OFFER_REJECTED',
+        );
+      }
+
+      await this.sms.sendSms(
+        offer.buyer.phone,
+        `AgriFlow: Your offer of ₦${offer.totalAmount.toLocaleString()} was ACCEPTED! Funds are held in escrow. Contact the seller to arrange delivery.`,
+      );
+      await this.notifications.create(
+        offer.buyerId,
+        `Your offer of ₦${offer.totalAmount.toLocaleString()} on ${offer.product.crop} was accepted! Funds are held in escrow.`,
+        'OFFER_ACCEPTED',
+      );
+
+      return acceptedOffer;
+    });
+  }
+
+  // 3. Farmer rejects a single offer. Product remains AVAILABLE for
+  //    other offers.
+  async rejectOffer(transactionId: string, farmerId: string) {
+    const offer = await this.prisma.transaction.findUnique({
+      where: { id: transactionId },
+      include: { buyer: true },
+    });
+
+    if (!offer) throw new NotFoundException('Offer not found');
+    if (offer.farmerId !== farmerId) {
+      throw new ForbiddenException('You are not authorized to act on this offer.');
+    }
+    if (offer.status !== 'PENDING') {
+      throw new BadRequestException('This offer is no longer pending.');
+    }
+
+    const rejected = await this.prisma.transaction.update({
+      where: { id: transactionId },
+      data: { status: 'REJECTED' },
+    });
+
+    await this.sms.sendSms(
+      offer.buyer.phone,
+      `AgriFlow: Your offer was declined by the seller. Feel free to browse other listings on the marketplace.`,
+    );
+    await this.notifications.create(
+      offer.buyerId,
+      `Your offer was declined by the seller. Feel free to browse other listings.`,
+      'OFFER_REJECTED',
+    );
+
+    return rejected;
+  }
+
+  async getDeals(userId: string) {
+    return this.prisma.transaction.findMany({
+      where: {
+        OR: [{ farmerId: userId }, { buyerId: userId }],
+      },
+      include: {
+        product: true,
+        farmer: { select: { name: true, phone: true } },
+        buyer: { select: { name: true, phone: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async completeTransaction(transactionId: string) {
+    const transaction = await this.prisma.transaction.findUnique({
+      where: { id: transactionId },
+      include: { farmer: true, product: true },
+    });
+
+    if (!transaction) throw new NotFoundException('Transaction not found');
+    if (transaction.status !== 'LOCKED') {
+      throw new BadRequestException('Only locked (accepted) deals can be completed.');
+    }
+
+    const updated = await this.prisma.transaction.update({
+      where: { id: transactionId },
+      data: { status: 'COMPLETED' },
+      include: { farmer: true, product: true },
+    });
+
+    await this.prisma.product.update({
+      where: { id: transaction.productId },
+      data: { status: 'SOLD' },
+    });
+
+    await this.sms.sendSms(
+      updated.farmer.phone,
+      `AgriFlow: Delivery confirmed! ₦${(updated.totalAmount - updated.serviceFee).toLocaleString()} released.`,
+    );
+    await this.notifications.create(
+      updated.farmerId,
+      `Delivery confirmed for ${updated.product.crop}! ₦${(updated.totalAmount - updated.serviceFee).toLocaleString()} released to you.`,
+      'DELIVERY_COMPLETED',
+    );
+
+    return updated;
+  }
+
+  // --- REVENUE TRACKING (FOUNDER ANALYTICS) ---
+  private async verifyAdmin(adminId: string) {
+    const farmer = await this.prisma.farmer.findUnique({ where: { id: adminId } });
+    if (!farmer || !farmer.isAdmin) {
+      throw new ForbiddenException('Admin access required.');
+    }
+  }
+
+  async getStartupAnalytics(adminId: string) {
+    await this.verifyAdmin(adminId);
+
+    const stats = await this.prisma.transaction.aggregate({
+      _sum: { totalAmount: true, serviceFee: true },
+      _count: { id: true },
+    });
+
+    const completedStats = await this.prisma.transaction.aggregate({
+      where: { status: 'COMPLETED' },
+      _sum: { serviceFee: true },
+    });
+
+    return {
+      totalVolume: stats._sum.totalAmount || 0,
+      totalDeals: stats._count.id,
+      potentialRevenue: stats._sum.serviceFee || 0,
+      actualRevenue: completedStats._sum.serviceFee || 0,
+    };
+  }
+
+  // Live monitoring feed: most recent transactions and listings platform-wide.
+  async getRecentActivity(adminId: string, limit = 20) {
+    await this.verifyAdmin(adminId);
+
+    const transactions = await this.prisma.transaction.findMany({
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        product: true,
+        farmer: { select: { name: true, phone: true } },
+        buyer: { select: { name: true, phone: true } },
+      },
+    });
+
+    const listings = await this.prisma.product.findMany({
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        farmer: { select: { name: true, phone: true, location: true } },
+      },
+    });
+
+    return { transactions, listings };
+  }
+}

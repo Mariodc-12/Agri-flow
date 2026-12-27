@@ -1,0 +1,24 @@
+{
+  "name": "agriflow",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "nest start api-backend --watch",
+    "dev:mobile": "npx expo start -w apps/mobile-farmer",
+    "build:api": "nest build api-backend",
+    "install:all": "npm install",
+    "clean": "rd /s /q dist node_modules && npm install"
+  },
+  "devDependencies": {
+    "@types/react": "^18.0.0",
+    "@types/react-native": "^0.70.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "@prisma/client": "^7.10.0"
+  }
+}

@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Buyer {
+  id           String        @id @default(uuid())
+  name         String
+  phone        String        @unique
+  createdAt    DateTime      @default(now())
+  transactions Transaction[]
+}
+
+model Product {
+  id           String        @id @default(uuid())
+  crop         String
+  quantity     Float
+  unit         String
+  price        Float
+  description  String?
+  location     String
+  status       String        @default("AVAILABLE")
+  images       String[]      @default([])
+  createdAt    DateTime      @default(now())
+  farmerId     String
+  farmer       Farmer        @relation(fields: [farmerId], references: [id])
+  transactions Transaction[]
+}
+
+model Transaction {
+  id          String   @id @default(uuid())
+  totalAmount Float
+  serviceFee  Float
+  status      String   @default("LOCKED")
+  createdAt   DateTime @default(now())
+  productId   String
+  farmerId    String
+  buyerId     String
+  buyer       Buyer    @relation(fields: [buyerId], references: [id])
+  farmer      Farmer   @relation(fields: [farmerId], references: [id])
+  product     Product  @relation(fields: [productId], references: [id])
+}
+model MarketPrice {
+  id        String   @id @default(uuid())
+  crop      String
+  location  String
+  price     Float
+  unit      String
+  updatedAt DateTime @updatedAt
+
+  @@unique([crop, location])
+}
+model Farmer {
+  id           String        @id @default(uuid())
+  name         String
+  phone        String        @unique
+  location     String
+  isAdmin      Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  products     Product[]
+  transactions Transaction[]
+    notifications Notification[]
+}
+model Notification {
+  id        String   @id @default(uuid())
+  farmerId  String
+  message   String
+  type      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  farmer    Farmer   @relation(fields: [farmerId], references: [id])
+}

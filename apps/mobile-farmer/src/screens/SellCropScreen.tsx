@@ -1,0 +1,636 @@
+import React, { useState } from 'react';
+import { 
+  View, 
+  Text, 
+  StyleSheet, 
+  TextInput, 
+  TouchableOpacity, 
+  ActivityIndicator, 
+  Alert, 
+  Platform,
+  SafeAreaView,
+  ScrollView,
+  KeyboardAvoidingView,
+  StatusBar,
+  Image
+} from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
+const CLOUDINARY_CLOUD_NAME = process.env.EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME;
+const CLOUDINARY_UPLOAD_PRESET = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
+const MAX_PHOTOS = 5;
+
+interface SellProps {
+  user: { name: string; id: string; location: string }; 
+  onSuccess: () => void;
+  onCancel: () => void;
+}
+
+const UNITS = ['Bags', 'Kg', 'Tons', 'Crates', 'Baskets'];
+
+export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps) {
+  const [crop, setCrop] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [price, setPrice] = useState('');
+  const [selectedUnit, setSelectedUnit] = useState('Bags');
+  const [loading, setLoading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState('');
+  const [focusedInput, setFocusedInput] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<string[]>([]); // local URIs before upload
+
+  const showAlert = (title: string, message: string, onOk?: () => void) => {
+    if (Platform.OS === 'web') {
+      alert(`${title}: ${message}`);
+      if (onOk) onOk();
+    } else {
+      Alert.alert(title, message, [{ text: "OK", onPress: onOk }]);
+    }
+  };
+
+  const handlePickPhotos = async () => {
+    if (photos.length >= MAX_PHOTOS) {
+      showAlert("Limit Reached", `You can add up to ${MAX_PHOTOS} photos per listing.`);
+      return;
+    }
+
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      showAlert("Permission Needed", "AgriFlow needs access to your photos to add images to your listing.");
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsMultipleSelection: true,
+      selectionLimit: MAX_PHOTOS - photos.length,
+      quality: 0.7,
+    });
+
+    if (!result.canceled) {
+      const newUris = result.assets.map((a) => a.uri);
+      setPhotos((prev) => [...prev, ...newUris].slice(0, MAX_PHOTOS));
+    }
+  };
+
+  const handleRemovePhoto = (uri: string) => {
+    setPhotos((prev) => prev.filter((p) => p !== uri));
+  };
+
+  const uploadOneToCloudinaryWeb = (blob: Blob, name: string): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append('file', blob, name);
+      formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET as string);
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`);
+      xhr.onload = () => {
+        try {
+          const data = JSON.parse(xhr.responseText);
+          if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) {
+            resolve(data.secure_url);
+          } else {
+            reject(new Error(data.error?.message || 'Upload failed.'));
+          }
+        } catch (e) {
+          reject(new Error('Invalid response from Cloudinary.'));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Network error during upload.'));
+      xhr.send(formData);
+    });
+  };
+
+  const uploadOneToCloudinaryNative = async (uri: string, name: string): Promise<string> => {
+    const formData = new FormData();
+    formData.append('file', { uri, type: 'image/jpeg', name } as any);
+    formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET as string);
+
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+      { method: 'POST', body: formData }
+    );
+    const data = await response.json();
+    if (!response.ok || !data.secure_url) {
+      throw new Error(data.error?.message || 'Upload failed.');
+    }
+    return data.secure_url;
+  };
+
+  const uploadPhotosToCloudinary = async (): Promise<string[]> => {
+    if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
+      throw new Error('Cloudinary is not configured. Check EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME / PRESET in .env.');
+    }
+
+    const uploadedUrls: string[] = [];
+
+    for (let i = 0; i < photos.length; i++) {
+      setUploadStatus(`Uploading photo ${i + 1} of ${photos.length}...`);
+      const uri = photos[i];
+      const name = `upload_${Date.now()}_${i}.jpg`;
+
+      let url: string;
+      if (Platform.OS === 'web') {
+        const fileResponse = await fetch(uri);
+        const blob = await fileResponse.blob();
+        url = await uploadOneToCloudinaryWeb(blob, name);
+      } else {
+        url = await uploadOneToCloudinaryNative(uri, name);
+      }
+
+      uploadedUrls.push(url);
+    }
+
+    return uploadedUrls;
+  };
+
+  const handlePost = async () => {
+    if (!crop.trim() || !quantity.trim() || !price.trim()) {
+      showAlert("Missing Fields", "Please complete all mandatory fields before posting.");
+      return;
+    }
+
+    if (isNaN(Number(quantity)) || Number(quantity) <= 0) {
+      showAlert("Invalid Input", "Please enter a valid numeric quantity.");
+      return;
+    }
+
+    if (isNaN(Number(price)) || Number(price) <= 0) {
+      showAlert("Invalid Input", "Please enter a valid numeric price.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      let imageUrls: string[] = [];
+
+      if (photos.length > 0) {
+        try {
+          imageUrls = await uploadPhotosToCloudinary();
+        } catch (uploadError: any) {
+          setLoading(false);
+          setUploadStatus('');
+          showAlert("Photo Upload Failed", uploadError.message || "Could not upload photos. You can try posting without them.");
+          return;
+        }
+      }
+
+      setUploadStatus('Publishing listing...');
+
+      const response = await fetch(`${API_BASE_URL}/products`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          crop: crop.trim(),
+          quantity: parseFloat(quantity),
+          price: parseFloat(price),
+          unit: selectedUnit.toLowerCase(), 
+          location: user.location,
+          farmerId: user.id,
+          images: imageUrls,
+        }),
+      });
+
+      if (response.ok) {
+        showAlert("Success 🎉", "Your harvest is now live for potential buyers!", onSuccess);
+      } else {
+        const errorData = await response.json();
+        showAlert("Error", errorData.message || "Failed to post harvest.");
+      }
+    } catch (error) {
+      console.error(error);
+      showAlert("Network Error", "Unable to connect to AgriFlow servers.");
+    } finally {
+      setLoading(false);
+      setUploadStatus('');
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+      <KeyboardAvoidingView 
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+        style={{ flex: 1 }}
+      >
+        <ScrollView 
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Header */}
+          <View style={styles.header}>
+            <TouchableOpacity style={styles.closeButton} onPress={onCancel}>
+              <Text style={styles.closeIcon}>✕</Text>
+            </TouchableOpacity>
+            <Text style={styles.title}>Post New Harvest 🌿</Text>
+            <Text style={styles.subtitle}>List your farm produce for active buyers in your region</Text>
+          </View>
+
+          {/* Location Chip Banner */}
+          <View style={styles.locationBanner}>
+            <Text style={styles.locationBannerText}>📍 Listing Location: </Text>
+            <Text style={styles.locationBannerValue}>{user.location || 'Nigeria'}</Text>
+          </View>
+
+          {/* Form */}
+          <View style={styles.form}>
+            {/* Photos */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Photos ({photos.length}/{MAX_PHOTOS})</Text>
+              <ScrollView 
+                horizontal 
+                showsHorizontalScrollIndicator={false} 
+                contentContainerStyle={styles.photoRow}
+              >
+                {photos.map((uri) => (
+                  <View key={uri} style={styles.photoThumbWrapper}>
+                    <Image source={{ uri }} style={styles.photoThumb} />
+                    <TouchableOpacity 
+                      style={styles.photoRemoveButton} 
+                      onPress={() => handleRemovePhoto(uri)}
+                    >
+                      <Text style={styles.photoRemoveIcon}>✕</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+
+                {photos.length < MAX_PHOTOS && (
+                  <TouchableOpacity style={styles.addPhotoButton} onPress={handlePickPhotos} activeOpacity={0.7}>
+                    <Text style={styles.addPhotoIcon}>📷</Text>
+                    <Text style={styles.addPhotoText}>Add Photo</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+              <Text style={styles.photoHint}>A clear photo helps buyers trust your listing.</Text>
+            </View>
+
+            {/* Produce Name */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Crop Name</Text>
+              <View style={[
+                styles.inputWrapper, 
+                focusedInput === 'crop' && styles.inputWrapperFocused
+              ]}>
+                <Text style={styles.inputIcon}>🌾</Text>
+                <TextInput 
+                  style={styles.input} 
+                  placeholder="e.g. White Maize, Yellow Cassava" 
+                  placeholderTextColor="#94A3B8"
+                  value={crop} 
+                  onChangeText={setCrop}
+                  onFocus={() => setFocusedInput('crop')}
+                  onBlur={() => setFocusedInput(null)}
+                />
+              </View>
+            </View>
+
+            {/* Measurement Unit Selection */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Unit Measurement</Text>
+              <ScrollView 
+                horizontal 
+                showsHorizontalScrollIndicator={false} 
+                contentContainerStyle={styles.unitContainer}
+              >
+                {UNITS.map((unit) => {
+                  const active = selectedUnit === unit;
+                  return (
+                    <TouchableOpacity
+                      key={unit}
+                      style={[styles.unitChip, active && styles.unitChipActive]}
+                      onPress={() => setSelectedUnit(unit)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.unitChipText, active && styles.unitChipTextActive]}>
+                        {unit}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {/* Quantity */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Quantity ({selectedUnit})</Text>
+              <View style={[
+                styles.inputWrapper, 
+                focusedInput === 'quantity' && styles.inputWrapperFocused
+              ]}>
+                <Text style={styles.inputIcon}>📦</Text>
+                <TextInput 
+                  style={styles.input} 
+                  placeholder="e.g. 50" 
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="numeric" 
+                  value={quantity} 
+                  onChangeText={setQuantity}
+                  onFocus={() => setFocusedInput('quantity')}
+                  onBlur={() => setFocusedInput(null)}
+                />
+              </View>
+            </View>
+
+            {/* Price */}
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Price per {selectedUnit.slice(0, -1) || selectedUnit} (₦)</Text>
+              <View style={[
+                styles.inputWrapper, 
+                focusedInput === 'price' && styles.inputWrapperFocused
+              ]}>
+                <Text style={styles.inputIcon}>₦</Text>
+                <TextInput 
+                  style={styles.input} 
+                  placeholder="e.g. 25000" 
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="numeric" 
+                  value={price} 
+                  onChangeText={setPrice}
+                  onFocus={() => setFocusedInput('price')}
+                  onBlur={() => setFocusedInput(null)}
+                />
+              </View>
+            </View>
+
+            {/* Summary Preview */}
+            {quantity && price && crop ? (
+              <View style={styles.summaryCard}>
+                <Text style={styles.summaryTitle}>ESTIMATED TOTAL VALUE</Text>
+                <Text style={styles.summaryValue}>
+                  ₦{(parseFloat(quantity || '0') * parseFloat(price || '0')).toLocaleString()}
+                </Text>
+              </View>
+            ) : null}
+
+            {/* Submit Action */}
+            <TouchableOpacity 
+              style={[styles.button, loading && styles.buttonDisabled]} 
+              onPress={handlePost} 
+              disabled={loading}
+              activeOpacity={0.8}
+            >
+              {loading ? (
+                <View style={styles.loadingRow}>
+                  <ActivityIndicator color="white" />
+                  {uploadStatus ? <Text style={styles.loadingText}>{uploadStatus}</Text> : null}
+                </View>
+              ) : (
+                <Text style={styles.buttonText}>Publish Listing</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.cancelButton} onPress={onCancel}>
+              <Text style={styles.cancelText}>Discard Draft</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { 
+    flex: 1, 
+    backgroundColor: '#F8FAFC' 
+  },
+  scrollContent: {
+    padding: 24,
+    paddingBottom: 40
+  },
+  header: {
+    marginBottom: 20
+  },
+  closeButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#E2E8F0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16
+  },
+  closeIcon: {
+    fontSize: 16,
+    color: '#475569',
+    fontWeight: '700'
+  },
+  title: { 
+    fontSize: 26, 
+    fontWeight: '800', 
+    color: '#0F172A',
+    letterSpacing: -0.5 
+  },
+  subtitle: { 
+    color: '#64748B', 
+    fontSize: 14,
+    marginTop: 4,
+    lineHeight: 20
+  },
+  locationBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 12,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: '#E2E8F0'
+  },
+  locationBannerText: {
+    fontSize: 13,
+    color: '#64748B'
+  },
+  locationBannerValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A'
+  },
+  form: { 
+    width: '100%' 
+  },
+  inputGroup: {
+    marginBottom: 20
+  },
+  label: { 
+    fontSize: 13, 
+    fontWeight: '700', 
+    marginBottom: 8, 
+    color: '#334155',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5
+  },
+  photoRow: {
+    gap: 10,
+    paddingVertical: 4,
+  },
+  photoThumbWrapper: {
+    position: 'relative',
+  },
+  photoThumb: {
+    width: 88,
+    height: 88,
+    borderRadius: 14,
+    backgroundColor: '#E2E8F0',
+  },
+  photoRemoveButton: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#EF4444',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'white',
+  },
+  photoRemoveIcon: {
+    color: 'white',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  addPhotoButton: {
+    width: 88,
+    height: 88,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderStyle: 'dashed',
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+  },
+  addPhotoIcon: {
+    fontSize: 22,
+    marginBottom: 4,
+  },
+  addPhotoText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  photoHint: {
+    fontSize: 11,
+    color: '#94A3B8',
+    marginTop: 6,
+  },
+  inputWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'white', 
+    borderWidth: 1, 
+    borderColor: '#E2E8F0', 
+    borderRadius: 14, 
+    paddingHorizontal: 14,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.02,
+    shadowRadius: 2,
+    elevation: 1
+  },
+  inputWrapperFocused: {
+    borderColor: '#059669',
+    borderWidth: 1.5
+  },
+  inputIcon: {
+    fontSize: 16,
+    marginRight: 10,
+    color: '#64748B'
+  },
+  input: { 
+    flex: 1,
+    height: 50,
+    fontSize: 15, 
+    color: '#0F172A' 
+  },
+  unitContainer: {
+    gap: 8,
+    paddingVertical: 4
+  },
+  unitChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    backgroundColor: 'white',
+    borderWidth: 1,
+    borderColor: '#E2E8F0'
+  },
+  unitChipActive: {
+    backgroundColor: '#059669',
+    borderColor: '#059669'
+  },
+  unitChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B'
+  },
+  unitChipTextActive: {
+    color: 'white'
+  },
+  summaryCard: {
+    backgroundColor: '#ECFDF5',
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    marginBottom: 24,
+    alignItems: 'center'
+  },
+  summaryTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#047857',
+    letterSpacing: 0.5,
+    marginBottom: 2
+  },
+  summaryValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#065F46'
+  },
+  button: { 
+    backgroundColor: '#059669', 
+    height: 52, 
+    borderRadius: 14, 
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 3
+  },
+  buttonDisabled: {
+    backgroundColor: '#A7F3D0'
+  },
+  buttonText: { 
+    color: 'white', 
+    fontWeight: '700', 
+    fontSize: 16 
+  },
+  loadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  loadingText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  cancelButton: { 
+    marginTop: 16, 
+    alignItems: 'center',
+    paddingVertical: 10
+  },
+  cancelText: { 
+    color: '#94A3B8', 
+    fontWeight: '600',
+    fontSize: 14
+  }
+});

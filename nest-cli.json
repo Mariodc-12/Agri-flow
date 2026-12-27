@@ -1,0 +1,21 @@
+{
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "apps/api-backend/src",
+  "monorepo": true,
+  "root": "apps/api-backend",
+  "compilerOptions": {
+    "webpack": true,
+    "tsConfigPath": "apps/api-backend/tsconfig.app.json"
+  },
+  "projects": {
+    "api-backend": {
+      "type": "application",
+      "root": "apps/api-backend",
+      "entryFile": "main",
+      "sourceRoot": "apps/api-backend/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/api-backend/tsconfig.build.json"
+      }
+    }
+  }
+}

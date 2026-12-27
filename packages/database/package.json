@@ -1,0 +1,14 @@
+{
+  "name": "@agriflow/database",
+  "version": "1.0.0",
+  "main": "./index.ts",
+  "dependencies": {
+    "@prisma/adapter-pg": "^7.8.0",
+    "@prisma/client": "latest",
+    "dotenv": "^17.3.1",
+    "pg": "^8.20.0"
+  },
+  "devDependencies": {
+    "prisma": "latest"
+  }
+}
