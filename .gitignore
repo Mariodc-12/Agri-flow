@@ -19,3 +19,8 @@ remove-admin.js
 list-farmers.js
 list-users.js
 *.tsbuildinfo
+
+# Stale compiled output
+apps/api-backend/src/**/*.js
+apps/api-backend/test/**/*.js
+apps/mobile-farmer/index.js
