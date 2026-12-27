@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class SmsService {
-  private readonly apiKey = 'TLnlnydkzlLLvHinwvfmaENVzdpqcshdHdtldnoaMWwMTFPkysMeaInODDvaeN';
+  private readonly apiKey = process.env.TERMII_API_KEY ?? '';
   private readonly senderId = 'AgriFlow';
 
   async sendSms(to: string, message: string) {
