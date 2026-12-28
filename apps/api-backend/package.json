@@ -9,7 +9,8 @@
     "build": "nest build",
     "start": "node dist/apps/api-backend/src/main",
     "start:dev": "nest start --watch",
-    "start:prod": "node dist/apps/api-backend/src/main"
+    "start:prod": "node dist/apps/api-backend/src/main",
+    "test": "jest --runInBand"
   },
   "dependencies": {
     "@agriflow/database": "*",
