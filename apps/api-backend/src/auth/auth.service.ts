@@ -40,7 +40,7 @@ export class AuthService {
     const email = String(body?.email ?? '').trim().toLowerCase();
     const username = String(body?.username ?? '').trim().toLowerCase();
     const password = String(body?.password ?? '');
-    const accountType = String(body?.accountType ?? 'FARMER').toUpperCase();
+    const accountType = String(body?.accountType ?? 'BOTH').toUpperCase();
 
     if (name.length < 2) throw new BadRequestException('Enter your full name.');
     if (!['BUYER', 'FARMER', 'BOTH'].includes(accountType)) {
