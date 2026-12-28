@@ -34,7 +34,7 @@ export class AdminService {
       recentUsers,
     ] = await Promise.all([
       this.prisma.farmer.count(),
-      this.prisma.farmer.count({ where: { isAdmin: false } }),
+      this.prisma.farmer.count({ where: { isAdmin: false, accountType: { in: ['FARMER', 'BOTH'] } } }),
       this.prisma.product.count(),
       this.prisma.product.count({ where: { status: 'AVAILABLE' } }),
       this.prisma.equipment.count(),
@@ -62,7 +62,7 @@ export class AdminService {
       this.prisma.farmer.findMany({
         take: 5,
         orderBy: { createdAt: 'desc' },
-        select: { id: true, name: true, location: true, createdAt: true, kycStatus: true },
+        select: { id: true, name: true, location: true, createdAt: true, kycStatus: true, accountType: true },
       }),
     ]);
 
@@ -102,7 +102,7 @@ export class AdminService {
       } : {},
       select: {
         id: true, name: true, phone: true, email: true, username: true,
-        location: true, isAdmin: true, isSuspended: true, suspensionReason: true, kycStatus: true, createdAt: true,
+        location: true, accountType: true, isAdmin: true, isSuspended: true, suspensionReason: true, kycStatus: true, createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
       take: 200,
