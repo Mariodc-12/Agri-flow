@@ -1,4 +1,5 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -170,11 +171,50 @@ export class AdminService {
   }
 
 
+  /**
+   * Streams the farmer's ID image to an administrator through the API. The
+   * Cloudinary signature never leaves the server and the asset is never
+   * publicly addressable. Every view is written to the audit log.
+   */
+  async verificationDocument(adminId: string, farmerId: string) {
+    await this.assertAdmin(adminId);
+    const farmer = await this.prisma.farmer.findUnique({
+      where: { id: farmerId },
+      select: { kycStatus: true, kycIdPublicId: true, kycIdUrl: true },
+    });
+    if (!farmer || !(farmer.kycIdPublicId || farmer.kycIdUrl)) throw new NotFoundException('No ID document on file.');
+
+    let source: string;
+    if (farmer.kycIdPublicId) {
+      const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+      const secret = process.env.CLOUDINARY_API_SECRET;
+      if (!cloud || !secret) throw new ServiceUnavailableException('Secure ID viewing is not configured.');
+      const sig = createHash('sha1').update(farmer.kycIdPublicId + secret).digest('base64')
+        .replace(/\+/g, '-').replace(/\//g, '_').slice(0, 8);
+      source = `https://res.cloudinary.com/${cloud}/image/authenticated/s--${sig}--/${farmer.kycIdPublicId}`;
+    } else if (farmer.kycIdUrl!.startsWith('https://res.cloudinary.com/')) {
+      source = farmer.kycIdUrl!; // legacy submission
+    } else {
+      throw new BadRequestException('This ID document cannot be displayed.');
+    }
+
+    const upstream = await fetch(source);
+    if (!upstream.ok) throw new NotFoundException('The ID image could not be retrieved.');
+    const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+    if (!contentType.startsWith('image/')) throw new BadRequestException('Unexpected document type.');
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+
+    await this.prisma.adminAuditLog.create({
+      data: { adminId, action: 'KYC_DOCUMENT_VIEWED', entity: 'Farmer', entityId: farmerId },
+    });
+    return { buffer, contentType };
+  }
+
   async suspendUser(adminId: string, userId: string, reason?: string) {
     await this.assertAdmin(adminId);
     if (adminId === userId) throw new ForbiddenException('You cannot suspend your own administrator account.');
     const target = await this.prisma.farmer.findUnique({ where: { id: userId } });
-    if (!target) throw new ForbiddenException('Account not found.');
+    if (!target) throw new NotFoundException('Account not found.');
     if (target.isAdmin) throw new ForbiddenException('Administrator accounts cannot be suspended through this action.');
     const note = String(reason ?? '').trim().slice(0, 500);
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -194,7 +234,7 @@ export class AdminService {
   async reinstateUser(adminId: string, userId: string) {
     await this.assertAdmin(adminId);
     const target = await this.prisma.farmer.findUnique({ where: { id: userId } });
-    if (!target) throw new ForbiddenException('Account not found.');
+    if (!target) throw new NotFoundException('Account not found.');
     const updated = await this.prisma.$transaction(async (tx) => {
       const user = await tx.farmer.update({
         where: { id: userId },
@@ -212,7 +252,7 @@ export class AdminService {
   async removeListing(adminId: string, productId: string, reason?: string) {
     await this.assertAdmin(adminId);
     const product = await this.prisma.product.findUnique({ where: { id: productId } });
-    if (!product) throw new ForbiddenException('Listing not found.');
+    if (!product) throw new NotFoundException('Listing not found.');
     if (product.status === 'REMOVED') return { id: productId, status: 'REMOVED' };
     if (product.status !== 'AVAILABLE') {
       throw new ForbiddenException('Only available listings can be removed. Deals already in progress are preserved.');
