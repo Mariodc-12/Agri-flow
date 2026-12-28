@@ -76,7 +76,7 @@ export default function NotificationsScreen({ user, onBack }: NotificationsScree
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F4F7F5" />
 
       <View style={styles.headerContainer}>
         <TouchableOpacity onPress={onBack} style={styles.backButton}>
@@ -88,7 +88,7 @@ export default function NotificationsScreen({ user, onBack }: NotificationsScree
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#059669" />
+          <ActivityIndicator size="large" color="#236B4C" />
           <Text style={styles.loadingText}>Loading notifications...</Text>
         </View>
       ) : (
@@ -101,7 +101,7 @@ export default function NotificationsScreen({ user, onBack }: NotificationsScree
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              tintColor="#059669"
+              tintColor="#236B4C"
               onRefresh={() => {
                 setRefreshing(true);
                 fetchNotifications();
@@ -126,7 +126,7 @@ export default function NotificationsScreen({ user, onBack }: NotificationsScree
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F4F7F5',
   },
   center: {
     flex: 1,
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 14,
-    color: '#64748B',
+    color: '#586B62',
     fontWeight: '500',
   },
   headerContainer: {
@@ -149,7 +149,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 14,
-    color: '#059669',
+    color: '#236B4C',
     fontWeight: '700',
   },
   title: {
@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#586B62',
     marginTop: 2,
   },
   listContent: {
@@ -175,11 +175,11 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
   },
   cardUnread: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
+    backgroundColor: '#EAF4EE',
+    borderColor: '#C8DED0',
   },
   icon: {
     fontSize: 22,
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#059669',
+    backgroundColor: '#236B4C',
     marginLeft: 8,
     marginTop: 6,
   },
