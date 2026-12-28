@@ -39,6 +39,7 @@ export class AdminController {
     return this.admin.machinery(adminId, q);
   }
 
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get('verifications/:id/document')
   async verificationDocument(
     @CurrentUser() adminId: string,

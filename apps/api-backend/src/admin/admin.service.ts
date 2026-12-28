@@ -237,6 +237,9 @@ export class AdminService {
     if (!buffer.length || buffer.length > 10 * 1024 * 1024) {
       throw new ServiceUnavailableException('The identity document has an invalid file size.');
     }
+    await this.prisma.adminAuditLog.create({
+      data: { adminId, action: 'KYC_DOCUMENT_VIEWED', entity: 'Farmer', entityId: farmerId },
+    });
     return { buffer, contentType };
   }
 
@@ -244,7 +247,7 @@ export class AdminService {
     await this.assertAdmin(adminId);
     if (adminId === userId) throw new ForbiddenException('You cannot suspend your own administrator account.');
     const target = await this.prisma.farmer.findUnique({ where: { id: userId } });
-    if (!target) throw new ForbiddenException('Account not found.');
+    if (!target) throw new NotFoundException('Account not found.');
     if (target.isAdmin) throw new ForbiddenException('Administrator accounts cannot be suspended through this action.');
     const note = String(reason ?? '').trim().slice(0, 500);
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -264,7 +267,7 @@ export class AdminService {
   async reinstateUser(adminId: string, userId: string) {
     await this.assertAdmin(adminId);
     const target = await this.prisma.farmer.findUnique({ where: { id: userId } });
-    if (!target) throw new ForbiddenException('Account not found.');
+    if (!target) throw new NotFoundException('Account not found.');
     const updated = await this.prisma.$transaction(async (tx) => {
       const user = await tx.farmer.update({
         where: { id: userId },
@@ -282,7 +285,7 @@ export class AdminService {
   async removeListing(adminId: string, productId: string, reason?: string) {
     await this.assertAdmin(adminId);
     const product = await this.prisma.product.findUnique({ where: { id: productId } });
-    if (!product) throw new ForbiddenException('Listing not found.');
+    if (!product) throw new NotFoundException('Listing not found.');
     if (product.status === 'REMOVED') return { id: productId, status: 'REMOVED' };
     if (product.status !== 'AVAILABLE') {
       throw new ForbiddenException('Only available listings can be removed. Deals already in progress are preserved.');

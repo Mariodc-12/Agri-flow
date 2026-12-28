@@ -170,8 +170,9 @@ function App() {
   };
 
   const reviewVerification = async (id: string, action: 'verify' | 'reject') => {
-    const note = action === 'reject' ? window.prompt('Reason for rejecting this verification (optional):') : '';
+    const note = action === 'reject' ? window.prompt('Reason for rejecting (shown to the farmer):') : '';
     if (note === null) return;
+    if (action === 'reject' && !note.trim()) { setError('A reason is required to reject a verification.'); return; }
     try {
       await request('/farmer/admin/' + id + '/' + action, token, {
         method: 'PATCH',

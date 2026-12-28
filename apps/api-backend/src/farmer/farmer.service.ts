@@ -138,8 +138,8 @@ export class FarmerService {
     });
     // Admins may see the ID number and photo for review; never the password hash.
     return rows.map((f: any) => {
-      const { passwordHash, kycIdUrl, kycIdPublicId, ...rest } = f;
-      return rest;
+      const { passwordHash, kycIdUrl, kycIdPublicId, kycNin, ...rest } = f;
+      return { ...rest, kycNinLast4: kycNin ? String(kycNin).slice(-4) : null, hasKycDocument: !!(kycIdPublicId || kycIdUrl) };
     });
   }
 
@@ -155,6 +155,17 @@ export class FarmerService {
     }
     if (farmer.id === adminId && status !== 'VERIFIED') {
       throw new ForbiddenException('You cannot change your own verification.');
+    }
+    // Approve/reject only real, pending submissions that include an ID image.
+    if ((status === 'VERIFIED' || status === 'REJECTED') &&
+        !(farmer.kycStatus === 'PENDING' && (farmer.kycIdPublicId || farmer.kycIdUrl))) {
+      throw new BadRequestException('This farmer has no pending ID submission to review.');
+    }
+    if (status === 'REJECTED' && !note?.trim()) {
+      throw new BadRequestException('Give a reason so the farmer knows what to fix.');
+    }
+    if (status === 'UNVERIFIED' && farmer.kycStatus !== 'VERIFIED') {
+      throw new BadRequestException('Only verified farmers can be unverified.');
     }
     const verified = status === 'VERIFIED';
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -192,8 +203,7 @@ export class FarmerService {
       await this.notifications.create(farmerId, m[1], m[0]);
       await this.sms.sendSms(farmer.phone, `AgriFlow: ${m[1]}`);
     }
-    const { passwordHash, ...rest } = updated as any;
-    return rest;
+    return toPublicFarmer(updated);
   }
 
   verify(adminId: string, farmerId: string) {

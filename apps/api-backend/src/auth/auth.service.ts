@@ -151,8 +151,9 @@ export class AuthService {
         }),
       });
       if (!response.ok) {
-        await this.prisma.passwordResetToken.delete({ where: { tokenHash } });
-        throw new Error('Password reset email delivery failed.');
+        // Same response either way so delivery failures don't reveal which emails exist.
+        await this.prisma.passwordResetToken.delete({ where: { tokenHash } }).catch(() => {});
+        console.error('Password reset email delivery failed with status', response.status);
       }
     }
 
@@ -170,14 +171,17 @@ export class AuthService {
       throw new BadRequestException('This reset link is invalid or expired.');
     }
 
+    const newHash = await bcrypt.hash(next, 12);
     await this.prisma.$transaction(async (tx) => {
+      // Atomic claim: only one concurrent request can flip usedAt from null.
+      const claimed = await tx.passwordResetToken.updateMany({
+        where: { id: reset.id, usedAt: null, expiresAt: { gt: new Date() } },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count !== 1) throw new BadRequestException('This reset link is invalid or expired.');
       await tx.farmer.update({
         where: { id: reset.farmerId },
-        data: { passwordHash: await bcrypt.hash(next, 12) },
-      });
-      await tx.passwordResetToken.update({
-        where: { id: reset.id },
-        data: { usedAt: new Date() },
+        data: { passwordHash: newHash },
       });
       await tx.passwordResetToken.deleteMany({
         where: { farmerId: reset.farmerId, id: { not: reset.id } },
