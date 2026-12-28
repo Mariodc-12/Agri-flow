@@ -40,8 +40,8 @@ export class AdminController {
   }
 
   @Get('verifications')
-  verifications(@CurrentUser() adminId: string) {
-    return this.admin.verifications(adminId);
+  verifications(@CurrentUser() adminId: string, @Query('q') q?: string) {
+    return this.admin.verifications(adminId, q);
   }
 
   @Get('transactions')
