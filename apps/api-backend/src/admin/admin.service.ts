@@ -145,7 +145,7 @@ export class AdminService {
 
   async verifications(adminId: string) {
     await this.assertAdmin(adminId);
-    return this.prisma.farmer.findMany({
+    const pending = await this.prisma.farmer.findMany({
       where: { kycStatus: 'PENDING' },
       select: {
         id: true, name: true, phone: true, email: true, location: true,
@@ -155,6 +155,10 @@ export class AdminService {
       orderBy: { kycSubmittedAt: 'asc' },
       take: 100,
     });
+    return pending.map(({ kycNin, ...farmer }: any) => ({
+      ...farmer,
+      kycNinLast4: kycNin ? String(kycNin).slice(-4) : null,
+    }));
   }
 
   async transactions(adminId: string, q?: string) {
