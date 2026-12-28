@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 
 type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'verification';
-type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; isAdmin: boolean; kycStatus: string; createdAt: string };
+type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; isAdmin: boolean; isSuspended?: boolean; suspensionReason?: string | null; kycStatus: string; createdAt: string };
 type Row = Record<string, any>;
 type Overview = {
   metrics: Record<string, number>;
@@ -146,6 +146,28 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [query, token, page, loadPage]);
 
+  const manageUser = async (id: string, action: 'suspend' | 'reinstate') => {
+    const reason = action === 'suspend' ? window.prompt('Reason for suspending this account:') : '';
+    if (reason === null) return;
+    if (!window.confirm(action === 'suspend' ? 'Suspend this account?' : 'Reinstate this account?')) return;
+    try {
+      await request('/admin/users/' + id + '/' + action, token, {
+        method: 'PATCH', body: JSON.stringify(action === 'suspend' ? { reason } : {}),
+      });
+      await loadPage('users', query);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update account.'); }
+  };
+
+  const removeListing = async (id: string) => {
+    if (!window.confirm('Remove this available listing from the marketplace?')) return;
+    const reason = window.prompt('Reason for removal (optional):');
+    if (reason === null) return;
+    try {
+      await request('/admin/listings/' + id, token, { method: 'DELETE', body: JSON.stringify({ reason }) });
+      await loadPage('listings', query);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to remove listing.'); }
+  };
+
   const reviewVerification = async (id: string, action: 'verify' | 'reject') => {
     const note = action === 'reject' ? window.prompt('Reason for rejecting this verification (optional):') : '';
     if (note === null) return;
@@ -198,7 +220,7 @@ function App() {
 
         {error && <div className="error-banner"><span>{error}</span><button onClick={() => loadPage(page, query)}>Try again</button></div>}
         {page === 'overview' && <OverviewPage data={overview} loading={loading} onNavigate={setPage} />}
-        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} />}
+        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} onUserAction={manageUser} onRemoveListing={removeListing} />}
         <footer className="page-footer"><span>AgriFlow administration</span><span>Operations console <b>•</b> {new Date().getFullYear()}</span></footer>
       </div>
     </main>
@@ -244,7 +266,7 @@ function Status({ value }: { value?: string }) {
   return <span className={'status status-' + state.replace(/\s/g, '-')}>{state}</span>;
 }
 
-function DataPage({ page, rows, query, setQuery, loading, onReview }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean; onReview: (id: string, action: 'verify' | 'reject') => void }) {
+function DataPage({ page, rows, query, setQuery, loading, onReview, onUserAction, onRemoveListing }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean; onReview: (id: string, action: 'verify' | 'reject') => void; onUserAction: (id: string, action: 'suspend' | 'reinstate') => void; onRemoveListing: (id: string) => void }) {
   const config: Record<Exclude<Page, 'overview'>, { search: string; columns: { label: string; render: (r: Row) => ReactNode }[] }> = {
     users: { search: 'Search by name, phone, email or location', columns: [
       { label: 'Account', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email || r.username || r.phone}</small></span></div> },
@@ -252,11 +274,13 @@ function DataPage({ page, rows, query, setQuery, loading, onReview }: { page: Pa
       { label: 'Verification', render: r => <Status value={r.kycStatus} /> },
       { label: 'Role', render: r => <span className={r.isAdmin ? 'role-admin' : 'role-user'}>{r.isAdmin ? 'Administrator' : 'Farmer'}</span> },
       { label: 'Joined', render: r => date(r.createdAt) },
+      { label: 'Account control', render: r => r.isAdmin ? <span className="role-admin">Protected admin</span> : <button className={r.isSuspended ? 'approve-btn' : 'reject-btn'} onClick={() => onUserAction(r.id, r.isSuspended ? 'reinstate' : 'suspend')}>{r.isSuspended ? 'Reinstate' : 'Suspend'}</button> },
     ] },
     listings: { search: 'Search produce, farmer or location', columns: [
       { label: 'Produce', render: r => <div><b>{r.crop}</b><small className="cell-sub">{r.quantity} {r.unit}</small></div> },
       { label: 'Farmer', render: r => r.farmer?.name || '—' }, { label: 'Location', render: r => r.location || '—' },
       { label: 'Price', render: r => money(r.price) }, { label: 'Status', render: r => <Status value={r.status} /> }, { label: 'Listed', render: r => date(r.createdAt) },
+      { label: 'Moderation', render: r => r.status === 'AVAILABLE' ? <button className="reject-btn" onClick={() => onRemoveListing(r.id)}>Remove listing</button> : <span className="cell-sub">Not removable</span> },
     ] },
     machinery: { search: 'Search equipment, owner or location', columns: [
       { label: 'Equipment', render: r => <div><b>{r.name}</b><small className="cell-sub">{r.type}</small></div> },
@@ -265,7 +289,7 @@ function DataPage({ page, rows, query, setQuery, loading, onReview }: { page: Pa
     ] },
     verification: { search: 'Search by farmer name, phone or email', columns: [
       { label: 'Farmer', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.phone}</small></span></div> },
-      { label: 'Document', render: r => <div><a className="document-link" href={r.kycIdUrl} target="_blank" rel="noreferrer">View submitted ID ↗</a><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
+      { label: 'Document', render: r => <div><span className="document-link">Document access restricted</span><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
       { label: 'Location', render: r => r.location || '—' },
       { label: 'Submitted', render: r => date(r.kycSubmittedAt) },
       { label: 'Review', render: r => <div className="row-actions"><button className="approve-btn" onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
