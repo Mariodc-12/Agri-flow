@@ -66,10 +66,10 @@ export default function AdminScreen({ user, onBack }: AdminScreenProps) {
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'PENDING': return '#1D4ED8';
-      case 'LOCKED': return '#D97706';
+      case 'LOCKED': return '#315F91';
       case 'COMPLETED': return '#15803D';
       case 'REJECTED': return '#DC2626';
-      default: return '#64748B';
+      default: return '#586B62';
     }
   };
 
@@ -77,7 +77,7 @@ export default function AdminScreen({ user, onBack }: AdminScreenProps) {
     return (
       <SafeAreaView style={styles.container}>
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#059669" />
+          <ActivityIndicator size="large" color="#236B4C" />
           <Text style={styles.loadingText}>Loading admin dashboard...</Text>
         </View>
       </SafeAreaView>
@@ -132,7 +132,7 @@ export default function AdminScreen({ user, onBack }: AdminScreenProps) {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            tintColor="#059669"
+            tintColor="#236B4C"
             onRefresh={() => {
               setRefreshing(true);
               fetchAdminData();
@@ -203,7 +203,7 @@ export default function AdminScreen({ user, onBack }: AdminScreenProps) {
                     <Text style={styles.activityStatus}>{p.status}</Text>
                   </View>
                   <Text style={styles.activityDetail}>
-                    {p.farmer?.name || 'Farmer'} · {p.farmer?.location || p.location}
+                    {p.farmer?.name || 'Farmer'} — {p.farmer?.location || p.location}
                   </Text>
                   <Text style={styles.activityAmount}>
                     {p.quantity} {p.unit} @ ₦{p.price?.toLocaleString()}
@@ -224,7 +224,7 @@ export default function AdminScreen({ user, onBack }: AdminScreenProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F4F7F5',
   },
   center: {
     flex: 1,
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 14,
-    color: '#64748B',
+    color: '#586B62',
     fontWeight: '500',
   },
   errorIcon: {
@@ -250,12 +250,12 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: 14,
-    color: '#64748B',
+    color: '#586B62',
     textAlign: 'center',
     marginBottom: 20,
   },
   backButtonError: {
-    backgroundColor: '#059669',
+    backgroundColor: '#236B4C',
     paddingHorizontal: 20,
     paddingVertical: 12,
     borderRadius: 12,
@@ -274,7 +274,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 14,
-    color: '#059669',
+    color: '#236B4C',
     fontWeight: '700',
   },
   title: {
@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#586B62',
     marginTop: 2,
   },
   tabContainer: {
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   tab: {
     flex: 1,
     paddingVertical: 8,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#DCE5DF',
     borderRadius: 12,
     alignItems: 'center',
   },
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
   },
   statLabel: {
     fontSize: 10,
@@ -342,10 +342,10 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   potentialValue: {
-    color: '#D97706',
+    color: '#315F91',
   },
   actualValue: {
-    color: '#059669',
+    color: '#236B4C',
   },
   listSection: {
     gap: 10,
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
   },
   activityHeader: {
     flexDirection: 'row',
@@ -376,17 +376,17 @@ const styles = StyleSheet.create({
   activityStatus: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#64748B',
+    color: '#586B62',
   },
   activityDetail: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#586B62',
     marginBottom: 4,
   },
   activityAmount: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#059669',
+    color: '#236B4C',
     marginBottom: 4,
   },
   activityDate: {
