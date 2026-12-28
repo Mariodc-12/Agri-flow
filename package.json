@@ -11,7 +11,9 @@
     "dev:mobile": "npx expo start -w apps/mobile-farmer",
     "build:api": "nest build api-backend",
     "install:all": "npm install",
-    "clean": "rd /s /q dist node_modules && npm install"
+    "clean": "rd /s /q dist node_modules && npm install",
+    "dev:admin": "npm run dev --workspace=agriflow-admin",
+    "build:admin": "npm run build --workspace=agriflow-admin"
   },
   "devDependencies": {
     "@types/react": "^18.0.0",
