@@ -6,7 +6,7 @@ import {
   Wallet, X,
 } from 'lucide-react';
 
-type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'verification';
+type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'verification' | 'audit';
 type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; isAdmin: boolean; isSuspended?: boolean; suspensionReason?: string | null; kycStatus: string; createdAt: string };
 type Row = Record<string, any>;
 type Overview = {
@@ -24,6 +24,7 @@ const nav: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'machinery', label: 'Machinery', icon: Tractor },
   { id: 'transactions', label: 'Transactions', icon: CreditCard },
   { id: 'verification', label: 'KYC review', icon: ShieldCheck },
+  { id: 'audit', label: 'Audit history', icon: FileText },
 ];
 
 const money = (n: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(Number(n || 0));
@@ -130,7 +131,7 @@ function App() {
         setOverview(data); setLastUpdated(new Date());
       } else {
         const endpoint: Record<Exclude<Page, 'overview'>, string> = {
-          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions', verification: 'verifications',
+          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions', verification: 'verifications', audit: 'audit-logs',
         };
         const data = await request('/admin/' + endpoint[target] + (search ? '?q=' + encodeURIComponent(search) : ''));
         setRows(data); setLastUpdated(new Date());
@@ -214,7 +215,7 @@ function App() {
 
       <div className="page-wrap">
         <div className="page-heading">
-          <div><h1>{page === 'overview' ? 'Good morning' : title}<span>{page === 'overview' ? ', ' + (admin.name?.split(' ')[0] || 'Admin') + '.' : ''}</span></h1><p className="page-description">{page === 'overview' ? 'Here is what is happening across AgriFlow today.' : page === 'users' ? 'Review registered farmers and administrators.' : page === 'listings' ? 'Monitor every produce listing on the marketplace.' : page === 'machinery' ? 'Keep track of equipment owners and rental availability.' : page === 'verification' ? 'Review identity documents submitted by farmers.' : 'Follow offers, escrow activity and completed deals.'}</p></div>
+          <div><h1>{page === 'overview' ? 'Good morning' : title}<span>{page === 'overview' ? ', ' + (admin.name?.split(' ')[0] || 'Admin') + '.' : ''}</span></h1><p className="page-description">{page === 'overview' ? 'Here is what is happening across AgriFlow today.' : page === 'users' ? 'Review registered farmers and administrators.' : page === 'listings' ? 'Monitor every produce listing on the marketplace.' : page === 'machinery' ? 'Keep track of equipment owners and rental availability.' : page === 'verification' ? 'Review identity documents submitted by farmers. Document links remain disabled until secure delivery is configured.' : page === 'audit' ? 'Review administrator actions and account changes.' : 'Follow offers, payment status and completed deals.'}</p></div>
           <div className="heading-tools"><span className="updated-label">{lastUpdated ? 'Updated ' + lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Live overview'}</span><button className="secondary-btn" onClick={() => loadPage(page, query)}><RefreshCw size={15} /> Refresh</button></div>
         </div>
 
@@ -293,6 +294,13 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onUserAction
       { label: 'Location', render: r => r.location || '—' },
       { label: 'Submitted', render: r => date(r.kycSubmittedAt) },
       { label: 'Review', render: r => <div className="row-actions"><button className="approve-btn" onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
+    ] },
+    audit: { search: 'Search is not available for audit history', columns: [
+      { label: 'Action', render: r => <b>{String(r.action || '').replace(/_/g, ' ')}</b> },
+      { label: 'Administrator ID', render: r => r.adminId || '—' },
+      { label: 'Entity', render: r => r.entity + ' / ' + String(r.entityId || '').slice(0, 8) },
+      { label: 'Details', render: r => r.metadata ? JSON.stringify(r.metadata) : '—' },
+      { label: 'Time', render: r => date(r.createdAt) + ' ' + new Date(r.createdAt).toLocaleTimeString('en-NG') },
     ] },
     transactions: { search: 'Search crop, buyer, farmer or status', columns: [
       { label: 'Produce', render: r => <div><b>{r.product?.crop || '—'}</b><small className="cell-sub">{r.id.slice(0, 8)}</small></div> },
