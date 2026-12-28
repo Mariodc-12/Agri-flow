@@ -45,6 +45,11 @@ export class FarmerController {
     return this.auth.changePassword(userId, body);
   }
 
+  @Post('kyc/upload-ticket')
+  createKycUploadTicket(@CurrentUser() userId: string) {
+    return this.farmerService.createKycUploadTicket(userId);
+  }
+
   @Post('kyc')
   submitKyc(@CurrentUser() userId: string, @Body() body: any) {
     return this.farmerService.submitKyc(userId, body);
