@@ -143,6 +143,20 @@ export class AdminService {
     });
   }
 
+  async verifications(adminId: string) {
+    await this.assertAdmin(adminId);
+    return this.prisma.farmer.findMany({
+      where: { kycStatus: 'PENDING' },
+      select: {
+        id: true, name: true, phone: true, email: true, location: true,
+        kycStatus: true, kycIdType: true, kycNin: true, kycIdUrl: true,
+        kycSubmittedAt: true,
+      },
+      orderBy: { kycSubmittedAt: 'asc' },
+      take: 100,
+    });
+  }
+
   async transactions(adminId: string, q?: string) {
     await this.assertAdmin(adminId);
     const term = q?.trim();
