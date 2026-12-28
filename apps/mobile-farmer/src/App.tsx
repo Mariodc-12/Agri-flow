@@ -326,12 +326,12 @@ export default function App() {
           {currentView === 'DEALS' && <View style={styles.activeDot} />}
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('SELL')} accessibilityRole="button" accessibilityLabel="Sell">
+        {user.accountType !== 'BUYER' && <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('SELL')} accessibilityRole="button" accessibilityLabel="Sell">
           <View style={[styles.sellButtonContainer, currentView === 'SELL' && styles.sellButtonActive]}>
             <Text style={styles.sellButtonIcon}>+</Text>
           </View>
           <Text style={[styles.navText, currentView === 'SELL' && styles.activeText]}>Sell</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
 
         <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('MACHINERY')} accessibilityRole="button" accessibilityLabel="Machinery">
           <Text style={[styles.navIcon, currentView === 'MACHINERY' && styles.activeNav]}>⚙</Text>
