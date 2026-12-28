@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bell, Boxes, CheckCircle2, ChevronDown,
   CircleDollarSign, Clock3, CreditCard, Download, Eye, FileText, Filter, LayoutDashboard,
@@ -38,7 +38,7 @@ function Login({ onLogin }: { onLogin: (identifier: string, password: string) =>
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  async function submit(e: React.FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('');
     try { await onLogin(identifier, password); }
     catch (err) { setError(err instanceof Error ? err.message : 'Unable to sign in.'); }
@@ -232,7 +232,7 @@ function Status({ value }: { value?: string }) {
 }
 
 function DataPage({ page, rows, query, setQuery, loading }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean }) {
-  const config: Record<Exclude<Page, 'overview'>, { search: string; columns: { label: string; render: (r: Row) => React.ReactNode }[] }> = {
+  const config: Record<Exclude<Page, 'overview'>, { search: string; columns: { label: string; render: (r: Row) => ReactNode }[] }> = {
     users: { search: 'Search by name, phone, email or location', columns: [
       { label: 'Account', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email || r.username || r.phone}</small></span></div> },
       { label: 'Phone', render: r => r.phone || '—' }, { label: 'Location', render: r => r.location || '—' },
