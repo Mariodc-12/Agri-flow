@@ -1,0 +1,273 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity, ArrowDownRight, ArrowUpRight, Bell, Boxes, CheckCircle2, ChevronDown,
+  CircleDollarSign, Clock3, CreditCard, Download, Eye, FileText, Filter, LayoutDashboard,
+  Leaf, LogOut, Menu, Package, RefreshCw, Search, Settings, ShieldCheck, Tractor, Users,
+  Wallet, X,
+} from 'lucide-react';
+
+type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions';
+type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; isAdmin: boolean; kycStatus: string; createdAt: string };
+type Row = Record<string, any>;
+type Overview = {
+  metrics: Record<string, number>;
+  recentTransactions: Row[];
+  recentListings: Row[];
+  recentUsers: User[];
+};
+
+const API = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '');
+const nav: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'users', label: 'People', icon: Users },
+  { id: 'listings', label: 'Produce listings', icon: Package },
+  { id: 'machinery', label: 'Machinery', icon: Tractor },
+  { id: 'transactions', label: 'Transactions', icon: CreditCard },
+];
+
+const money = (n: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(Number(n || 0));
+const date = (s?: string) => s ? new Date(s).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const initials = (s = 'AgriFlow') => s.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+
+function Brand() {
+  return <div className="brand"><span className="brand-mark"><Leaf size={21} strokeWidth={2.2} /></span><span>AgriFlow</span></div>;
+}
+
+function Login({ onLogin }: { onLogin: (identifier: string, password: string) => Promise<void> }) {
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try { await onLogin(identifier, password); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to sign in.'); }
+    finally { setBusy(false); }
+  }
+  return <main className="login-shell">
+    <section className="login-panel">
+      <Brand />
+      <div className="login-copy">
+        <span className="login-icon"><ShieldCheck size={22} /></span>
+        <h1>Good to have you<br />back.</h1>
+        <p>Sign in with your AgriFlow administrator account to manage the marketplace.</p>
+      </div>
+      <form onSubmit={submit} className="login-form">
+        <label>Admin email or username<input autoComplete="username" value={identifier} onChange={e => setIdentifier(e.target.value)} placeholder="you@agriflow.com" required /></label>
+        <label>Password<input autoComplete="current-password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required /></label>
+        {error && <div className="form-error">{error}</div>}
+        <button className="primary-btn login-submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in to admin'}</button>
+      </form>
+      <p className="login-foot"><ShieldCheck size={14} /> Protected administrator access</p>
+    </section>
+    <aside className="login-aside">
+      <div className="aside-orbit orbit-one" /><div className="aside-orbit orbit-two" />
+      <div className="aside-content">
+        <span className="aside-kicker">AGRICULTURE, CONNECTED</span>
+        <h2>Every harvest.<br /><em>One clear view.</em></h2>
+        <p>One place to oversee people, produce, equipment and the transactions that keep AgriFlow moving.</p>
+        <div className="aside-stat"><span className="stat-leaf"><Leaf size={18} /></span><span><b>Built around the people who grow.</b><small>AgriFlow administration</small></span></div>
+      </div>
+      <span className="aside-bottom">AG R I F L O W&nbsp;&nbsp; / &nbsp;&nbsp; OPERATIONS</span>
+    </aside>
+  </main>;
+}
+
+function App() {
+  const [token, setToken] = useState(() => localStorage.getItem('agriflow_admin_token') || '');
+  const [admin, setAdmin] = useState<User | null>(() => {
+    try { return JSON.parse(localStorage.getItem('agriflow_admin_user') || 'null'); } catch { return null; }
+  });
+  const [page, setPage] = useState<Page>('overview');
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [mobileNav, setMobileNav] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+
+  const logout = useCallback(() => {
+    localStorage.removeItem('agriflow_admin_token');
+    localStorage.removeItem('agriflow_admin_user');
+    setToken(''); setAdmin(null); setOverview(null); setRows([]);
+  }, []);
+
+  const request = useCallback(async (path: string, currentToken = token) => {
+    const response = await fetch(API + path, {
+      headers: { Authorization: 'Bearer ' + currentToken, 'Content-Type': 'application/json' },
+    });
+    if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) logout();
+      throw new Error(response.status === 403 ? 'Administrator permission is required.' : 'Your session has expired. Sign in again.');
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      throw new Error(body.message || 'Unable to load this section.');
+    }
+    return response.json();
+  }, [token, logout]);
+
+  async function login(identifier: string, password: string) {
+    const response = await fetch(API + '/admin/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier, password }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.message || 'Invalid administrator credentials.');
+    if (!body.user?.isAdmin || !body.token) throw new Error('This account does not have administrator access.');
+    localStorage.setItem('agriflow_admin_token', body.token);
+    localStorage.setItem('agriflow_admin_user', JSON.stringify(body.user));
+    setToken(body.token); setAdmin(body.user);
+  }
+
+  const loadPage = useCallback(async (target: Page, search = '') => {
+    if (!token) return;
+    setLoading(true); setError('');
+    try {
+      if (target === 'overview') {
+        const data = await request('/admin/overview');
+        setOverview(data); setLastUpdated(new Date());
+      } else {
+        const endpoint: Record<Exclude<Page, 'overview'>, string> = {
+          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions',
+        };
+        const data = await request('/admin/' + endpoint[target] + (search ? '?q=' + encodeURIComponent(search) : ''));
+        setRows(data); setLastUpdated(new Date());
+      }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Something went wrong.'); }
+    finally { setLoading(false); }
+  }, [token, request]);
+
+  useEffect(() => { if (token) loadPage(page, query); }, [token, page, loadPage]);
+  useEffect(() => {
+    if (!token || page === 'overview') return;
+    const timer = window.setTimeout(() => loadPage(page, query), 300);
+    return () => window.clearTimeout(timer);
+  }, [query, token, page, loadPage]);
+
+  const title = nav.find(n => n.id === page)?.label || 'Overview';
+  const filteredRows = useMemo(() => rows, [rows]);
+
+  if (!token || !admin?.isAdmin) return <Login onLogin={login} />;
+
+  return <div className="admin-shell">
+    <aside className={'sidebar ' + (mobileNav ? 'sidebar-open' : '')}>
+      <div className="sidebar-top"><Brand /><button className="icon-btn close-nav" onClick={() => setMobileNav(false)} aria-label="Close menu"><X size={19} /></button></div>
+      <div className="workspace-label">WORKSPACE</div>
+      <nav className="side-nav">
+        {nav.map(item => {
+          const Icon = item.icon;
+          return <button key={item.id} className={'nav-link ' + (page === item.id ? 'selected' : '')} onClick={() => { setPage(item.id); setMobileNav(false); }}>
+            <Icon size={18} strokeWidth={1.9} /><span>{item.label}</span>
+            {item.id === 'transactions' && (overview?.metrics.pendingTransactions || 0) > 0 && <i className="nav-count">{overview?.metrics.pendingTransactions}</i>}
+          </button>;
+        })}
+      </nav>
+      <div className="sidebar-bottom">
+        <div className="secure-note"><ShieldCheck size={17} /><span><b>Administrator access</b><small>Role verified by server</small></span></div>
+        <button className="logout-btn" onClick={logout}><LogOut size={17} /> Sign out</button>
+      </div>
+    </aside>
+
+    <main className="main-area">
+      <header className="topbar">
+        <button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={21} /></button>
+        <div className="crumb"><span>AgriFlow</span><b>/</b>{title}</div>
+        <div className="top-actions"><span className="live-status"><i /> Live platform</span><button className="icon-btn" onClick={() => loadPage(page, query)} aria-label="Refresh"><RefreshCw size={17} /></button><span className="admin-avatar">{initials(admin.name)}</span><div className="admin-identity"><b>{admin.name}</b><small>Administrator</small></div><ChevronDown size={15} className="muted-icon" /></div>
+      </header>
+
+      <div className="page-wrap">
+        <div className="page-heading">
+          <div><p className="page-kicker">PLATFORM CONTROL</p><h1>{page === 'overview' ? 'Good morning' : title}<span>{page === 'overview' ? ', ' + (admin.name?.split(' ')[0] || 'Admin') + '.' : ''}</span></h1><p className="page-description">{page === 'overview' ? 'Here is what is happening across AgriFlow today.' : page === 'users' ? 'Review registered farmers and administrators.' : page === 'listings' ? 'Monitor every produce listing on the marketplace.' : page === 'machinery' ? 'Keep track of equipment owners and rental availability.' : 'Follow offers, escrow activity and completed deals.'}</p></div>
+          <div className="heading-tools"><span className="updated-label">{lastUpdated ? 'Updated ' + lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Live overview'}</span><button className="secondary-btn" onClick={() => loadPage(page, query)}><RefreshCw size={15} /> Refresh</button></div>
+        </div>
+
+        {error && <div className="error-banner"><span>{error}</span><button onClick={() => loadPage(page, query)}>Try again</button></div>}
+        {page === 'overview' && <OverviewPage data={overview} loading={loading} onNavigate={setPage} />}
+        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} />}
+        <footer className="page-footer"><span>AgriFlow administration</span><span>Operations console <b>•</b> {new Date().getFullYear()}</span></footer>
+      </div>
+    </main>
+  </div>;
+}
+
+function OverviewPage({ data, loading, onNavigate }: { data: Overview | null; loading: boolean; onNavigate: (p: Page) => void }) {
+  const m = data?.metrics;
+  const stats = [
+    { label: 'Registered accounts', value: m?.totalUsers, note: 'Farmers and administrators', icon: Users, tone: 'green' },
+    { label: 'Produce listings', value: m?.totalListings, note: (m?.activeListings || 0) + ' currently available', icon: Package, tone: 'blue' },
+    { label: 'Machinery listed', value: m?.totalMachinery, note: (m?.availableMachinery || 0) + ' available to rent', icon: Tractor, tone: 'violet' },
+    { label: 'Transactions', value: m?.totalTransactions, note: (m?.pendingTransactions || 0) + ' offers awaiting action', icon: Activity, tone: 'slate' },
+  ];
+  return <div className="overview-content">
+    <section className="metric-grid">
+      {stats.map(s => { const Icon = s.icon; return <article className="metric-card" key={s.label}><div className={'metric-icon ' + s.tone}><Icon size={19} /></div><p>{s.label}</p><strong>{loading ? '—' : (s.value ?? 0).toLocaleString()}</strong><small>{s.note}</small></article>; })}
+    </section>
+    <section className="money-grid">
+      <article className="money-card volume-card"><div><span className="money-icon"><Wallet size={18} /></span><p>Transaction volume</p><strong>{money(m?.transactionVolume || 0)}</strong><small>Total value of offers and deals recorded</small></div><ArrowUpRight size={20} /></article>
+      <article className="money-card revenue-card"><div><span className="money-icon"><CircleDollarSign size={18} /></span><p>Platform revenue</p><strong>{money(m?.platformRevenue || 0)}</strong><small>Service fees on completed transactions</small></div><ArrowDownRight size={20} /></article>
+    </section>
+    <section className="overview-columns">
+      <article className="content-card"><div className="card-heading"><div><h2>Recent transactions</h2><p>The latest activity across the marketplace</p></div><button className="text-btn" onClick={() => onNavigate('transactions')}>View all <span>→</span></button></div>
+        {loading && <div className="empty-state">Loading activity…</div>}
+        {!loading && !data?.recentTransactions?.length && <div className="empty-state">No transactions recorded yet.</div>}
+        {data?.recentTransactions?.map((t: Row) => <div className="activity-row" key={t.id}><span className="activity-symbol"><CreditCard size={16} /></span><div className="activity-main"><b>{t.product?.crop || 'Marketplace transaction'}</b><small>{t.buyer?.name || 'Buyer'} with {t.farmer?.name || 'Farmer'}</small></div><div className="activity-end"><b>{money(t.totalAmount)}</b><Status value={t.status} /></div></div>)}
+      </article>
+      <article className="content-card"><div className="card-heading"><div><h2>New accounts</h2><p>Recently joined the community</p></div><button className="text-btn" onClick={() => onNavigate('users')}>View all <span>→</span></button></div>
+        {data?.recentUsers?.map(u => <div className="person-row" key={u.id}><span className="person-avatar">{initials(u.name)}</span><div><b>{u.name}</b><small>{u.location || 'Location not provided'}</small></div><span className={'kyc-status ' + (u.kycStatus || '').toLowerCase()}>{u.kycStatus || 'UNVERIFIED'}</span></div>)}
+        {!loading && !data?.recentUsers?.length && <div className="empty-state">No accounts yet.</div>}
+      </article>
+    </section>
+    <section className="content-card listing-preview"><div className="card-heading"><div><h2>Latest produce listings</h2><p>Recently posted by farmers</p></div><button className="text-btn" onClick={() => onNavigate('listings')}>View all <span>→</span></button></div>
+      <div className="table-scroll"><table><thead><tr><th>Produce</th><th>Farmer</th><th>Location</th><th>Price</th><th>Status</th></tr></thead><tbody>{data?.recentListings?.map((l: Row) => <tr key={l.id}><td><b>{l.crop}</b><small>{l.quantity} {l.unit}</small></td><td>{l.farmer?.name || '—'}</td><td>{l.location}</td><td>{money(l.price)}</td><td><Status value={l.status} /></td></tr>)}</tbody></table></div>
+      {!loading && !data?.recentListings?.length && <div className="empty-state">No listings have been posted yet.</div>}
+    </section>
+  </div>;
+}
+
+function Status({ value }: { value?: string }) {
+  const state = (value || 'unknown').toLowerCase().replace(/_/g, ' ');
+  return <span className={'status status-' + state.replace(/\s/g, '-')}>{state}</span>;
+}
+
+function DataPage({ page, rows, query, setQuery, loading }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean }) {
+  const config: Record<Exclude<Page, 'overview'>, { search: string; columns: { label: string; render: (r: Row) => React.ReactNode }[] }> = {
+    users: { search: 'Search by name, phone, email or location', columns: [
+      { label: 'Account', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email || r.username || r.phone}</small></span></div> },
+      { label: 'Phone', render: r => r.phone || '—' }, { label: 'Location', render: r => r.location || '—' },
+      { label: 'Verification', render: r => <Status value={r.kycStatus} /> },
+      { label: 'Role', render: r => <span className={r.isAdmin ? 'role-admin' : 'role-user'}>{r.isAdmin ? 'Administrator' : 'Farmer'}</span> },
+      { label: 'Joined', render: r => date(r.createdAt) },
+    ] },
+    listings: { search: 'Search produce, farmer or location', columns: [
+      { label: 'Produce', render: r => <div><b>{r.crop}</b><small className="cell-sub">{r.quantity} {r.unit}</small></div> },
+      { label: 'Farmer', render: r => r.farmer?.name || '—' }, { label: 'Location', render: r => r.location || '—' },
+      { label: 'Price', render: r => money(r.price) }, { label: 'Status', render: r => <Status value={r.status} /> }, { label: 'Listed', render: r => date(r.createdAt) },
+    ] },
+    machinery: { search: 'Search equipment, owner or location', columns: [
+      { label: 'Equipment', render: r => <div><b>{r.name}</b><small className="cell-sub">{r.type}</small></div> },
+      { label: 'Owner', render: r => r.owner?.name || '—' }, { label: 'Location', render: r => r.location || '—' },
+      { label: 'Rental rate', render: r => money(r.rentalRate) + ' / ' + r.rateUnit }, { label: 'Availability', render: r => <Status value={r.availability} /> }, { label: 'Added', render: r => date(r.createdAt) },
+    ] },
+    transactions: { search: 'Search crop, buyer, farmer or status', columns: [
+      { label: 'Produce', render: r => <div><b>{r.product?.crop || '—'}</b><small className="cell-sub">{r.id.slice(0, 8)}</small></div> },
+      { label: 'Buyer', render: r => r.buyer?.name || '—' }, { label: 'Farmer', render: r => r.farmer?.name || '—' },
+      { label: 'Amount', render: r => money(r.totalAmount) }, { label: 'Service fee', render: r => money(r.serviceFee) },
+      { label: 'Status', render: r => <Status value={r.status} /> }, { label: 'Date', render: r => date(r.createdAt) },
+    ] },
+  };
+  if (page === 'overview') return null;
+  const cfg = config[page];
+  return <section className="content-card data-card">
+    <div className="data-toolbar"><div className="search-field"><Search size={17} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder={cfg.search} /></div><span className="result-count">{rows.length} records</span></div>
+    <div className="table-scroll"><table><thead><tr>{cfg.columns.map(c => <th key={c.label}>{c.label}</th>)}</tr></thead><tbody>
+      {rows.map((r, i) => <tr key={r.id || i}>{cfg.columns.map(c => <td key={c.label}>{c.render(r)}</td>)}</tr>)}
+    </tbody></table></div>
+    {loading && <div className="empty-state">Loading records…</div>}
+    {!loading && !rows.length && <div className="empty-state">No matching records found.</div>}
+    <div className="table-note">Showing the latest {rows.length} records. Search filters are applied across the platform data.</div>
+  </section>;
+}
+
+export default App;
