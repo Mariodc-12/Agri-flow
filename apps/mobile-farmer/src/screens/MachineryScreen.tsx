@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+// Tractor photo: Sasu photography, Wikimedia Commons, CC BY-SA 4.0.
 import BrandLogo from '../components/BrandLogo';
 import {
   View,
@@ -115,14 +116,14 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
               <Text style={styles.heroTagText}>FLEXIBLE FARM RENTALS</Text>
             </View>
           </View>
-          <View style={styles.machineIllustration}>
-            <View style={styles.machineCabin} />
-            <View style={styles.machineBody} />
-            <View style={styles.machineNose} />
-            <View style={styles.machineWheelLarge} />
-            <View style={styles.machineWheelSmall} />
-            <View style={styles.machineGround} />
-          </View>
+          <Image
+            source={{
+              uri: 'https://upload.wikimedia.org/wikipedia/commons/4/4b/Farm_tractor.jpg',
+            }}
+            style={styles.machinePhoto}
+            resizeMode="cover"
+            accessibilityLabel="Red Massey Ferguson tractor working in a field"
+          />
         </View>
 
         <View style={styles.sectionHeading}>
@@ -264,18 +265,20 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, height: 50, color: COLORS.ink, fontSize: 13, outlineStyle: 'none' } as any,
   clearText: { color: COLORS.secondary, fontSize: 23, paddingHorizontal: 5 },
   hero: { minHeight: 174, borderRadius: 14, backgroundColor: COLORS.deep, padding: 18, overflow: 'hidden', flexDirection: 'row', marginBottom: 28 },
-  heroCopy: { flex: 1, zIndex: 2, justifyContent: 'center', maxWidth: '65%' },
+  heroCopy: { flex: 1, zIndex: 2, justifyContent: 'center', maxWidth: '58%' },
   heroTitle: { color: COLORS.white, fontSize: 22, lineHeight: 26, fontWeight: '700', letterSpacing: -0.5, fontFamily: Platform.OS === 'web' ? 'Georgia' : undefined },
   heroBody: { color: '#D6E8DC', fontSize: 11, lineHeight: 16, marginTop: 8, maxWidth: 190 },
   heroTag: { alignSelf: 'flex-start', backgroundColor: '#D9EBDD', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 5, marginTop: 12 },
   heroTagText: { color: COLORS.deep, fontSize: 8, fontWeight: '800', letterSpacing: 0.5 },
-  machineIllustration: { position: 'absolute', width: 150, height: 120, right: 4, bottom: 8 },
-  machineCabin: { position: 'absolute', width: 43, height: 38, right: 48, top: 13, borderWidth: 4, borderColor: '#B9D5C2', borderTopLeftRadius: 8, borderTopRightRadius: 8, backgroundColor: '#356E50' },
-  machineBody: { position: 'absolute', width: 90, height: 25, right: 22, top: 53, backgroundColor: '#A9CDB3', borderRadius: 7 },
-  machineNose: { position: 'absolute', width: 36, height: 18, right: 0, top: 60, backgroundColor: '#7FB08D', borderTopRightRadius: 8, borderBottomRightRadius: 5 },
-  machineWheelLarge: { position: 'absolute', width: 42, height: 42, right: 66, top: 72, borderRadius: 21, backgroundColor: '#102D23', borderWidth: 7, borderColor: '#C1D7C7' },
-  machineWheelSmall: { position: 'absolute', width: 27, height: 27, right: 9, top: 82, borderRadius: 14, backgroundColor: '#102D23', borderWidth: 5, borderColor: '#C1D7C7' },
-  machineGround: { position: 'absolute', width: 145, height: 2, right: 0, bottom: 1, backgroundColor: '#6D9A7A' },
+  machinePhoto: {
+    position: 'absolute',
+    width: 142,
+    height: 130,
+    right: 8,
+    bottom: 14,
+    borderRadius: 10,
+    backgroundColor: '#DCE6E0',
+  },
   sectionHeading: { marginBottom: 13 },
   sectionTitle: { color: COLORS.ink, fontSize: 19, fontWeight: '700', letterSpacing: -0.45, fontFamily: Platform.OS === 'web' ? 'Georgia' : undefined },
   sectionNote: { color: COLORS.muted, fontSize: 11, marginTop: 4 },
