@@ -90,11 +90,14 @@ export default function KycScreen({ user, onBack, onUpdated }: Props) {
     }
     setSubmitting(true);
     try {
-      const idUrl = await uploadImage(photo);
+      const ticketResponse = await fetch(`${API_BASE_URL}/farmer/kyc/upload-ticket`, { method: 'POST' });
+      const ticketData = await ticketResponse.json();
+      if (!ticketResponse.ok) throw new Error(ticketData.message || 'Could not authorize a secure ID upload.');
+      const idPublicId = await uploadImage(photo, ticketData);
       const res = await fetch(`${API_BASE_URL}/farmer/kyc`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idType, idNumber: number, idUrl }),
+        body: JSON.stringify({ idType, idNumber: number, idPublicId }),
       });
       const data = await res.json();
       if (!res.ok) {
