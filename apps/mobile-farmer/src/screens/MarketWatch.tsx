@@ -262,7 +262,11 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
                 <View style={styles.brandSymbol}>
                   <Text style={styles.brandSymbolText}>a</Text>
                 </View>
-                <Text style={styles.brandName}>agriflow</Text>
+                <View>
+                  <Text style={styles.brandName}>agriflow</Text>
+                  <Text style={styles.deliveryLabel}>DELIVER TO</Text>
+                  <Text style={styles.deliveryLocation} numberOfLines={1}>{user.location || 'Add your location'}</Text>
+                </View>
               </View>
               <TouchableOpacity
                 style={styles.pricesButton}
