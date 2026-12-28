@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -37,6 +37,21 @@ export class AdminController {
   @Get('machinery')
   machinery(@CurrentUser() adminId: string, @Query('q') q?: string) {
     return this.admin.machinery(adminId, q);
+  }
+
+  @Get('verifications/:id/document')
+  async verificationDocument(
+    @CurrentUser() adminId: string,
+    @Param('id') id: string,
+    @Res() response: any,
+  ) {
+    const document = await this.admin.getKycDocument(adminId, id);
+    response.setHeader('Content-Type', document.contentType);
+    response.setHeader('Content-Disposition', 'inline');
+    response.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    response.setHeader('Pragma', 'no-cache');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.send(document.buffer);
   }
 
   @Get('verifications')
