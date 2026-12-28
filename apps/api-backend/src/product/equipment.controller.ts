@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ProductService } from './product.service';
+import { CurrentUser } from '../auth/current-user.decorator';
 
 @Controller('equipment')
 export class EquipmentController {
@@ -11,7 +12,7 @@ export class EquipmentController {
   }
 
   @Post()
-  async create(@Body() body: any) {
-    return this.productService.createEquipment(body);
+  async create(@CurrentUser() userId: string, @Body() body: any) {
+    return this.productService.createEquipment({ ...body, ownerId: userId });
   }
 }

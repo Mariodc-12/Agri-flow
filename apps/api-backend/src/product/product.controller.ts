@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query } from '@nestjs/common';
 import { ProductService } from './product.service';
+import { CurrentUser } from '../auth/current-user.decorator';
 
 @Controller('products')
 export class ProductController {
@@ -7,8 +8,8 @@ export class ProductController {
 
   // 1. Create a new listing (Farmer side)
   @Post()
-  async create(@Body() body: any) {
-    return this.productService.create(body);
+  async create(@CurrentUser() userId: string, @Body() body: any) {
+    return this.productService.create({ ...body, farmerId: userId });
   }
 
   // 2. Fetch all available crops for the Marketplace
@@ -19,21 +20,21 @@ export class ProductController {
 
   // 3. Get products listed by a specific farmer
   @Get('my-listings/:userId')
-  async getMyListings(@Param('userId') userId: string) {
-    return this.productService.getMyListings(userId);
+  async getMyListings(@CurrentUser() uid: string, @Param('userId') _ignored: string) {
+    return this.productService.getMyListings(uid);
   }
 
   // 4. Get deal history (offers + escrow transactions) for a user
   @Get('deals/:userId')
-  async getMyDeals(@Param('userId') userId: string) {
-    return this.productService.getDeals(userId);
+  async getMyDeals(@CurrentUser() uid: string, @Param('userId') _ignored: string) {
+    return this.productService.getDeals(uid);
   }
 
   // 5. Buyer places an offer on a product (does NOT lock escrow yet)
   @Post(':id/commit')
   async makeOffer(
     @Param('id') productId: string,
-    @Body('buyerId') buyerId: string,
+    @CurrentUser() buyerId: string,
   ) {
     return this.productService.createOffer(productId, buyerId);
   }
@@ -42,7 +43,7 @@ export class ProductController {
   @Patch('transactions/:id/accept')
   async acceptOffer(
     @Param('id') transactionId: string,
-    @Body('farmerId') farmerId: string,
+    @CurrentUser() farmerId: string,
   ) {
     return this.productService.acceptOffer(transactionId, farmerId);
   }
@@ -51,22 +52,22 @@ export class ProductController {
   @Patch('transactions/:id/reject')
   async rejectOffer(
     @Param('id') transactionId: string,
-    @Body('farmerId') farmerId: string,
+    @CurrentUser() farmerId: string,
   ) {
     return this.productService.rejectOffer(transactionId, farmerId);
   }
 
   // 8. Buyer confirms delivery, releases escrow funds to farmer
   @Patch('transactions/:id/complete')
-  async completeTransaction(@Param('id') transactionId: string) {
-    return this.productService.completeTransaction(transactionId);
+  async completeTransaction(@CurrentUser() buyerId: string, @Param('id') transactionId: string) {
+    return this.productService.completeTransaction(transactionId, buyerId);
   }
 
   // 9. Farmer marks their own AVAILABLE listing as sold (e.g. sold offline)
   @Patch(':id/mark-sold')
   async markSold(
     @Param('id') productId: string,
-    @Body('farmerId') farmerId: string,
+    @CurrentUser() farmerId: string,
   ) {
     return this.productService.markAsSold(productId, farmerId);
   }
@@ -76,20 +77,20 @@ export class ProductController {
   @Delete(':id')
   async removeListing(
     @Param('id') productId: string,
-    @Body('farmerId') farmerId: string,
+    @CurrentUser() farmerId: string,
   ) {
     return this.productService.removeListing(productId, farmerId);
   }
 
   // 11. Founder's Revenue Dashboard (Admin only — verified server-side via isAdmin flag)
   @Get('admin/revenue')
-  async getRevenue(@Query('adminId') adminId: string) {
+  async getRevenue(@CurrentUser() adminId: string) {
     return this.productService.getStartupAnalytics(adminId);
   }
 
   // 12. Live activity feed for admin monitoring
   @Get('admin/activity')
-  async getActivity(@Query('adminId') adminId: string) {
+  async getActivity(@CurrentUser() adminId: string) {
     return this.productService.getRecentActivity(adminId);
   }
 }

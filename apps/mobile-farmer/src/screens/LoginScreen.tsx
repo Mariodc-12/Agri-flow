@@ -13,23 +13,26 @@ import {
 } from 'react-native';
 
 interface LoginProps {
-  onLoginSuccess: (phone: string) => void;
+  onLoginSuccess: (identifier: string, password: string) => Promise<void>;
   onRegisterPress: () => void;
 }
 
 export default function LoginScreen({ onLoginSuccess, onRegisterPress }: LoginProps) {
-  const [phone, setPhone] = useState('');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLoginPress = () => {
-    if (!phone) {
-      alert("Please enter your phone number to log in.");
+  const handleLoginPress = async () => {
+    if (!identifier.trim() || !password) {
+      alert('Please enter your email or username and your password.');
       return;
     }
     setLoading(true);
-    // Passing data up to App.tsx
-    onLoginSuccess(phone);
-    // Note: setLoading(false) is usually handled by the parent or a navigation change
+    try {
+      await onLoginSuccess(identifier.trim(), password);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -50,14 +53,29 @@ export default function LoginScreen({ onLoginSuccess, onRegisterPress }: LoginPr
           {/* Form Section */}
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Phone Number</Text>
-              <TextInput 
-                style={styles.input} 
-                placeholder="0801 234 5678" 
+              <Text style={styles.label}>Email or Username</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="you@example.com or username"
                 placeholderTextColor="#94A3B8"
-                keyboardType="phone-pad"
-                value={phone} 
-                onChangeText={setPhone} 
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={identifier}
+                onChangeText={setIdentifier}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Password</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Your password"
+                placeholderTextColor="#94A3B8"
+                secureTextEntry
+                autoCapitalize="none"
+                value={password}
+                onChangeText={setPassword}
+                onSubmitEditing={handleLoginPress}
               />
             </View>
 

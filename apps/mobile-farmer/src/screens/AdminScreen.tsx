@@ -17,11 +17,12 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 interface AdminScreenProps {
   user: { id: string; name: string };
   onBack: () => void;
+  onOpenFarmers: () => void;
 }
 
 const TABS = ['Overview', 'Transactions', 'Listings'];
 
-export default function AdminScreen({ user, onBack }: AdminScreenProps) {
+export default function AdminScreen({ user, onBack, onOpenFarmers }: AdminScreenProps) {
   const [revenue, setRevenue] = useState<any>(null);
   const [activity, setActivity] = useState<{ transactions: any[]; listings: any[] }>({
     transactions: [],
@@ -36,8 +37,8 @@ export default function AdminScreen({ user, onBack }: AdminScreenProps) {
     try {
       setError('');
       const [revenueRes, activityRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/products/admin/revenue?adminId=${user.id}`),
-        fetch(`${API_BASE_URL}/products/admin/activity?adminId=${user.id}`),
+        fetch(`${API_BASE_URL}/products/admin/revenue`),
+        fetch(`${API_BASE_URL}/products/admin/activity`),
       ]);
 
       if (!revenueRes.ok || !activityRes.ok) {
@@ -111,6 +112,13 @@ export default function AdminScreen({ user, onBack }: AdminScreenProps) {
         </TouchableOpacity>
         <Text style={styles.title}>Admin Dashboard 🛠️</Text>
         <Text style={styles.subtitle}>Platform-wide monitoring</Text>
+        <TouchableOpacity
+          onPress={onOpenFarmers}
+          activeOpacity={0.85}
+          style={{ marginTop: 12, backgroundColor: '#236B4C', borderRadius: 12, paddingVertical: 12, alignItems: 'center' }}
+        >
+          <Text style={{ color: 'white', fontWeight: '800', fontSize: 14 }}>Verify farmers (KYC) ›</Text>
+        </TouchableOpacity>
       </View>
 
       <View style={styles.tabContainer}>
