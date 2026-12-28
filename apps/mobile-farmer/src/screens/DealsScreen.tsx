@@ -315,12 +315,14 @@ export default function DealsScreen({ user }: { user: any }) {
       {/* Header */}
       <View style={styles.headerContainer}>
         <BrandLogo />
-        <View>
-          <Text style={styles.title}>Your Deals 🤝</Text>
-          <Text style={styles.subtitle}>Track offers, escrow & purchase history</Text>
-        </View>
-        <View style={styles.dealBadge}>
-          <Text style={styles.dealBadgeText}>{filteredDeals.length}</Text>
+        <View style={styles.headingRow}>
+          <View style={styles.headingCopy}>
+            <Text style={styles.title}>Your Deals 🤝</Text>
+            <Text style={styles.subtitle}>Track offers, escrow and purchase history</Text>
+          </View>
+          <View style={styles.dealBadge}>
+            <Text style={styles.dealBadgeText}>{filteredDeals.length}</Text>
+          </View>
         </View>
       </View>
 
@@ -393,15 +395,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4F7F5' 
   },
   headerContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'column',
+    alignItems: 'stretch',
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'android' ? 36 : 16,
-    paddingBottom: 12
+    paddingTop: Platform.OS === 'android' ? 24 : 14,
+    paddingBottom: 14,
+    gap: 12
+  },
+  headingRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12
+  },
+  headingCopy: {
+    flex: 1,
+    minWidth: 0
   },
   title: { 
-    fontSize: 28, 
+    fontSize: 26, 
     fontWeight: '800', 
     color: '#0F172A',
     letterSpacing: -0.5
