@@ -7,7 +7,7 @@ import {
 } from 'lucide-react';
 
 type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'verification' | 'audit';
-type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; isAdmin: boolean; isSuspended?: boolean; suspensionReason?: string | null; kycStatus: string; createdAt: string };
+type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; accountType?: 'BUYER' | 'FARMER' | 'BOTH'; isAdmin: boolean; isSuspended?: boolean; suspensionReason?: string | null; kycStatus: string; createdAt: string };
 type Row = Record<string, any>;
 type Overview = {
   metrics: Record<string, number>;
@@ -296,7 +296,7 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Account', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email || r.username || r.phone}</small></span></div> },
       { label: 'Phone', render: r => r.phone || '—' }, { label: 'Location', render: r => r.location || '—' },
       { label: 'Verification', render: r => <Status value={r.kycStatus} /> },
-      { label: 'Role', render: r => <span className={r.isAdmin ? 'role-admin' : 'role-user'}>{r.isAdmin ? 'Administrator' : 'Farmer'}</span> },
+      { label: 'Role', render: r => <span className={r.isAdmin ? 'role-admin' : 'role-user'}>{r.isAdmin ? 'Administrator' : r.accountType === 'BUYER' ? 'Buyer' : r.accountType === 'BOTH' ? 'Farmer + Buyer' : 'Farmer'}</span> },
       { label: 'Joined', render: r => date(r.createdAt) },
       { label: 'Account control', render: r => r.isAdmin ? <span className="role-admin">Protected admin</span> : <button className={r.isSuspended ? 'approve-btn' : 'reject-btn'} onClick={() => onUserAction(r.id, r.isSuspended ? 'reinstate' : 'suspend')}>{r.isSuspended ? 'Reinstate' : 'Suspend'}</button> },
     ] },
@@ -316,7 +316,7 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Document', render: r => <div><button className="text-btn" disabled={!r.documentAvailable} onClick={() => onViewDocument(r.id)}>{r.documentAvailable ? 'View secure ID' : 'No document'}</button><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
       { label: 'Location', render: r => r.location || '—' },
       { label: 'Submitted', render: r => date(r.kycSubmittedAt) },
-      { label: 'Review', render: r => <div className="action-group"><button className="approve-btn" onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
+      { label: 'Review', render: r => <div style={{ display: "flex", gap: 6 }}><button className="approve-btn" onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
     ] },
     audit: { search: 'Search is not available for audit history', columns: [
       { label: 'Action', render: r => <b>{String(r.action || '').replace(/_/g, ' ')}</b> },
