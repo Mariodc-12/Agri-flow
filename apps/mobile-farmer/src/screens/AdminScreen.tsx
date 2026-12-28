@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import {
   View,
   Text,
@@ -104,6 +105,7 @@ export default function AdminScreen({ user, onBack }: AdminScreenProps) {
       <StatusBar barStyle="dark-content" />
 
       <View style={styles.headerContainer}>
+        <BrandLogo />
         <TouchableOpacity onPress={onBack} style={styles.backButton}>
           <Text style={styles.backButtonText}>← Back</Text>
         </TouchableOpacity>
