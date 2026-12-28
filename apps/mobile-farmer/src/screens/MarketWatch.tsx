@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import {
   View,
   Text,
@@ -258,16 +259,7 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
         ListHeaderComponent={
           <View>
             <View style={styles.topBar}>
-              <View style={styles.brandLockup}>
-                <View style={styles.brandSymbol}>
-                  <Text style={styles.brandSymbolText}>a</Text>
-                </View>
-                <View>
-                  <Text style={styles.brandName}>agriflow</Text>
-                  <Text style={styles.deliveryLabel}>DELIVER TO</Text>
-                  <Text style={styles.deliveryLocation} numberOfLines={1}>{user.location || 'Add your location'}</Text>
-                </View>
-              </View>
+              <BrandLogo />
               <TouchableOpacity
                 style={styles.pricesButton}
                 onPress={onViewPrices}
