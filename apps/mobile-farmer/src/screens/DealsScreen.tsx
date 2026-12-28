@@ -211,6 +211,8 @@ export default function DealsScreen({ user }: { user: any }) {
         return { bg: '#FEF3C7', text: '#92400E', label: 'Awaiting Payment' };
       case 'LOCKED':
         return { bg: '#E5EEF6', text: '#315F91', label: 'Payment Verification Required' };
+      case 'EXPIRED':
+        return { bg: '#F1F5F9', text: '#475569', label: 'Expired' };
       case 'CANCELLED':
         return { bg: '#F1F5F9', text: '#475569', label: 'Cancelled' };
       case 'COMPLETED':
@@ -268,6 +270,15 @@ export default function DealsScreen({ user }: { user: any }) {
             <View style={styles.infoRow}>
               <Text style={styles.label}>Location:</Text>
               <Text style={styles.value}>📍 {item.product.location}</Text>
+            </View>
+          )}
+
+          {item.status === 'AWAITING_PAYMENT' && !!item.paymentDueAt && (
+            <View style={styles.infoRow}>
+              <Text style={styles.label}>Reserved until:</Text>
+              <Text style={styles.value}>
+                {new Date(item.paymentDueAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+              </Text>
             </View>
           )}
         </View>
