@@ -61,6 +61,7 @@ model Farmer {
   isAdmin      Boolean       @default(false)
   createdAt    DateTime      @default(now())
   products     Product[]
+  equipment    Equipment[]
   transactions Transaction[]
     notifications Notification[]
 }
@@ -72,4 +73,22 @@ model Notification {
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
   farmer    Farmer   @relation(fields: [farmerId], references: [id])
+}
+
+model Equipment {
+  id          String   @id @default(uuid())
+  name        String
+  type        String
+  description String?
+  rentalRate  Float
+  rateUnit    String
+  location    String
+  availability String  @default("AVAILABLE")
+  images      String[] @default([])
+  createdAt   DateTime @default(now())
+  ownerId     String
+  owner       Farmer   @relation(fields: [ownerId], references: [id])
+
+  @@index([type, availability])
+  @@index([location])
 }

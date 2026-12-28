@@ -30,6 +30,12 @@ interface SellProps {
 const UNITS = ['Bags', 'Kg', 'Tons', 'Crates', 'Baskets'];
 
 export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps) {
+  const [listingType, setListingType] = useState<'produce' | 'machinery'>('produce');
+  const [equipmentName, setEquipmentName] = useState('');
+  const [equipmentType, setEquipmentType] = useState('Tractor');
+  const [equipmentDescription, setEquipmentDescription] = useState('');
+  const [rentalRate, setRentalRate] = useState('');
+  const [rateUnit, setRateUnit] = useState('day');
   const [crop, setCrop] = useState('');
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
@@ -146,19 +152,24 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
   };
 
   const handlePost = async () => {
-    if (!crop.trim() || !quantity.trim() || !price.trim()) {
-      showAlert("Missing Fields", "Please complete all mandatory fields before posting.");
-      return;
-    }
-
-    if (isNaN(Number(quantity)) || Number(quantity) <= 0) {
-      showAlert("Invalid Input", "Please enter a valid numeric quantity.");
-      return;
-    }
-
-    if (isNaN(Number(price)) || Number(price) <= 0) {
-      showAlert("Invalid Input", "Please enter a valid numeric price.");
-      return;
+    if (listingType === 'produce') {
+      if (!crop.trim() || !quantity.trim() || !price.trim()) {
+        showAlert('Missing Fields', 'Please complete all mandatory produce fields.');
+        return;
+      }
+      if (!Number.isFinite(Number(quantity)) || Number(quantity) <= 0 || !Number.isFinite(Number(price)) || Number(price) <= 0) {
+        showAlert('Invalid Input', 'Enter a valid positive quantity and price.');
+        return;
+      }
+    } else {
+      if (!equipmentName.trim() || !equipmentType || !rentalRate.trim() || !rateUnit) {
+        showAlert('Missing Fields', 'Add the equipment name, type and rental rate.');
+        return;
+      }
+      if (!Number.isFinite(Number(rentalRate)) || Number(rentalRate) <= 0) {
+        showAlert('Invalid Input', 'Enter a valid rental rate greater than zero.');
+        return;
+      }
     }
 
     setLoading(true);
@@ -178,14 +189,24 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
 
       setUploadStatus('Publishing listing...');
 
-      const response = await fetch(`${API_BASE_URL}/products`, {
+      const isMachinery = listingType === 'machinery';
+      const response = await fetch(`${API_BASE_URL}/${isMachinery ? 'equipment' : 'products'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: JSON.stringify(isMachinery ? {
+          name: equipmentName.trim(),
+          type: equipmentType,
+          description: equipmentDescription.trim(),
+          rentalRate: parseFloat(rentalRate),
+          rateUnit,
+          location: user.location || 'Nigeria',
+          ownerId: user.id,
+          images: imageUrls,
+        } : {
           crop: crop.trim(),
           quantity: parseFloat(quantity),
           price: parseFloat(price),
-          unit: selectedUnit.toLowerCase(), 
+          unit: selectedUnit.toLowerCase(),
           location: user.location,
           farmerId: user.id,
           images: imageUrls,
@@ -193,10 +214,10 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
       });
 
       if (response.ok) {
-        showAlert("Success 🎉", "Your harvest is now live for potential buyers!", onSuccess);
+        showAlert('Listing published', isMachinery ? 'Your equipment is now listed for rent on AgriFlow.' : 'Your harvest is now live for potential buyers!', onSuccess);
       } else {
         const errorData = await response.json();
-        showAlert("Error", errorData.message || "Failed to post harvest.");
+        showAlert('Unable to publish', errorData.message || 'Please try again.');
       }
     } catch (error) {
       console.error(error);
@@ -224,8 +245,19 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
             <TouchableOpacity style={styles.closeButton} onPress={onCancel}>
               <Text style={styles.closeIcon}>✕</Text>
             </TouchableOpacity>
-            <Text style={styles.title}>Post New Harvest 🌿</Text>
-            <Text style={styles.subtitle}>List your farm produce for active buyers in your region</Text>
+            <Text style={styles.title}>{listingType === 'produce' ? 'List your produce' : 'Rent out machinery'}</Text>
+            <Text style={styles.subtitle}>{listingType === 'produce' ? 'Make your harvest available to buyers across Nigeria.' : 'Make your equipment available to farmers who need it.'}</Text>
+          </View>
+
+          <View style={styles.listingMode}>
+            <TouchableOpacity style={[styles.modeOption, listingType === 'produce' && styles.modeOptionActive]} onPress={() => setListingType('produce')} activeOpacity={0.8}>
+              <Text style={[styles.modeTitle, listingType === 'produce' && styles.modeTitleActive]}>Sell produce</Text>
+              <Text style={[styles.modeDetail, listingType === 'produce' && styles.modeDetailActive]}>Crops and harvests</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.modeOption, listingType === 'machinery' && styles.modeOptionActive]} onPress={() => setListingType('machinery')} activeOpacity={0.8}>
+              <Text style={[styles.modeTitle, listingType === 'machinery' && styles.modeTitleActive]}>Rent machinery</Text>
+              <Text style={[styles.modeDetail, listingType === 'machinery' && styles.modeDetailActive]}>Equipment and vehicles</Text>
+            </TouchableOpacity>
           </View>
 
           {/* Location Chip Banner */}
@@ -266,6 +298,50 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
               <Text style={styles.photoHint}>A clear photo helps buyers trust your listing.</Text>
             </View>
 
+            {listingType === 'machinery' ? (
+              <>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Equipment name</Text>
+                  <View style={styles.inputWrapper}>
+                    <TextInput style={styles.input} placeholder="e.g. Massey Ferguson 290" placeholderTextColor="#7A8B83" value={equipmentName} onChangeText={setEquipmentName} />
+                  </View>
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Equipment type</Text>
+                  <View style={styles.unitContainer}>
+                    {['Tractor', 'Truck', 'Harvester', 'Tiller', 'Planter', 'Water pump', 'Other'].map((type) => (
+                      <TouchableOpacity key={type} style={[styles.unitChip, equipmentType === type && styles.unitChipActive]} onPress={() => setEquipmentType(type)}>
+                        <Text style={[styles.unitChipText, equipmentType === type && styles.unitChipTextActive]}>{type}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Description and rental terms</Text>
+                  <View style={styles.inputWrapper}>
+                    <TextInput style={[styles.input, { minHeight: 92, textAlignVertical: 'top', paddingTop: 13 }]} placeholder="Describe condition, capacity, operator availability and delivery terms." placeholderTextColor="#7A8B83" value={equipmentDescription} onChangeText={setEquipmentDescription} multiline />
+                  </View>
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Rental price (₦)</Text>
+                  <View style={styles.inputWrapper}>
+                    <Text style={styles.inputIcon}>₦</Text>
+                    <TextInput style={styles.input} placeholder="e.g. 45000" placeholderTextColor="#7A8B83" keyboardType="numeric" value={rentalRate} onChangeText={setRentalRate} />
+                  </View>
+                </View>
+                <View style={styles.inputGroup}>
+                  <Text style={styles.label}>Rate charged per</Text>
+                  <View style={styles.unitContainer}>
+                    {['hour', 'day', 'week'].map((unit) => (
+                      <TouchableOpacity key={unit} style={[styles.unitChip, rateUnit === unit && styles.unitChipActive]} onPress={() => setRateUnit(unit)}>
+                        <Text style={[styles.unitChipText, rateUnit === unit && styles.unitChipTextActive]}>{unit.charAt(0).toUpperCase() + unit.slice(1)}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+              </>
+            ) : (
+              <>
             {/* Produce Name */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Crop Name</Text>
@@ -354,8 +430,11 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
               </View>
             </View>
 
+
+              </>
+            )}
             {/* Summary Preview */}
-            {quantity && price && crop ? (
+            {listingType === 'produce' && quantity && price && crop ? (
               <View style={styles.summaryCard}>
                 <Text style={styles.summaryTitle}>ESTIMATED TOTAL VALUE</Text>
                 <Text style={styles.summaryValue}>
@@ -377,7 +456,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
                   {uploadStatus ? <Text style={styles.loadingText}>{uploadStatus}</Text> : null}
                 </View>
               ) : (
-                <Text style={styles.buttonText}>Publish Listing</Text>
+                <Text style={styles.buttonText}>{listingType === 'produce' ? 'Publish produce listing' : 'Publish rental listing'}</Text>
               )}
             </TouchableOpacity>
 
@@ -449,6 +528,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0F172A'
   },
+  listingMode: { flexDirection: 'row', gap: 10, marginBottom: 20 },
+  modeOption: { flex: 1, padding: 13, borderRadius: 11, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#DCE6E0' },
+  modeOptionActive: { backgroundColor: '#174B37', borderColor: '#174B37' },
+  modeTitle: { color: '#172923', fontSize: 13, fontWeight: '700' },
+  modeTitleActive: { color: '#FFFFFF' },
+  modeDetail: { color: '#52665E', fontSize: 10, marginTop: 4 },
+  modeDetailActive: { color: '#D6E8DC' },
   form: { 
     width: '100%' 
   },

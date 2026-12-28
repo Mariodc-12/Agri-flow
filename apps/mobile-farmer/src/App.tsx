@@ -12,6 +12,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import RegisterScreen from './screens/RegisterScreen';
 import LoginScreen from './screens/LoginScreen';
 import MarketWatch from './screens/MarketWatch';
+import MachineryScreen from './screens/MachineryScreen';
 import SellCropScreen from './screens/SellCropScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import DealsScreen from './screens/DealsScreen';
@@ -20,7 +21,7 @@ import AdminScreen from './screens/AdminScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 
-type ViewState = 'MARKET' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'ADMIN' | 'EDIT_PROFILE' | 'NOTIFICATIONS';
+type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'ADMIN' | 'EDIT_PROFILE' | 'NOTIFICATIONS';
 type AuthView = 'REGISTER' | 'LOGIN';
 
 interface User {
@@ -199,6 +200,8 @@ export default function App() {
     switch (currentView) {
       case 'MARKET':
         return <MarketWatch user={user} onViewPrices={() => setCurrentView('PRICES')} />;
+      case 'MACHINERY':
+        return <MachineryScreen user={user} />;
       case 'PRICES':
         return <PricesScreen user={user} onBack={() => setCurrentView('MARKET')} />;
       case 'SELL':
@@ -245,53 +248,36 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       <View style={{ flex: 1 }}>{renderScreen()}</View>
 
-      {/* Navigation Bar */}
+      {/* Primary navigation */}
       <View style={styles.navBar}>
-        {/* Market */}
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => setCurrentView('MARKET')}
-        >
-          <Text style={[styles.navIcon, currentView === 'MARKET' && styles.activeNav]}>
-            📈
-          </Text>
-          <Text style={[styles.navText, currentView === 'MARKET' && styles.activeText]}>
-            Market
-          </Text>
+        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('MARKET')}>
+          <Text style={[styles.navIcon, currentView === 'MARKET' && styles.activeNav]}>⌂</Text>
+          <Text style={[styles.navText, currentView === 'MARKET' && styles.activeText]}>Market</Text>
           {currentView === 'MARKET' && <View style={styles.activeDot} />}
         </TouchableOpacity>
 
-        {/* Deals */}
+        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('MACHINERY')}>
+          <Text style={[styles.navIcon, currentView === 'MACHINERY' && styles.activeNav]}>⚙</Text>
+          <Text style={[styles.navText, currentView === 'MACHINERY' && styles.activeText]}>Machinery</Text>
+          {currentView === 'MACHINERY' && <View style={styles.activeDot} />}
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('DEALS')}>
-          <Text style={[styles.navIcon, currentView === 'DEALS' && styles.activeNav]}>🤝</Text>
+          <Text style={[styles.navIcon, currentView === 'DEALS' && styles.activeNav]}>⇄</Text>
           <Text style={[styles.navText, currentView === 'DEALS' && styles.activeText]}>Deals</Text>
           {currentView === 'DEALS' && <View style={styles.activeDot} />}
         </TouchableOpacity>
 
-        {/* Sell — centre FAB */}
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => setCurrentView('SELL')}
-        >
+        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('SELL')}>
           <View style={[styles.sellButtonContainer, currentView === 'SELL' && styles.sellButtonActive]}>
             <Text style={styles.sellButtonIcon}>+</Text>
           </View>
-          <Text style={[styles.navText, currentView === 'SELL' && styles.activeText]}>
-            Sell
-          </Text>
+          <Text style={[styles.navText, currentView === 'SELL' && styles.activeText]}>Sell</Text>
         </TouchableOpacity>
 
-        {/* Profile */}
-        <TouchableOpacity
-          style={styles.navItem}
-          onPress={() => setCurrentView('PROFILE')}
-        >
-          <Text style={[styles.navIcon, currentView === 'PROFILE' && styles.activeNav]}>
-            👤
-          </Text>
-          <Text style={[styles.navText, currentView === 'PROFILE' && styles.activeText]}>
-            Profile
-          </Text>
+        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('PROFILE')}>
+          <Text style={[styles.navIcon, currentView === 'PROFILE' && styles.activeNav]}>○</Text>
+          <Text style={[styles.navText, currentView === 'PROFILE' && styles.activeText]}>Profile</Text>
           {currentView === 'PROFILE' && <View style={styles.activeDot} />}
         </TouchableOpacity>
       </View>
@@ -312,17 +298,18 @@ const styles = StyleSheet.create({
   },
   navBar: {
     flexDirection: 'row',
-    height: 72,
+    height: 76,
     backgroundColor: '#ffffff',
     borderTopWidth: 0.5,
-    borderTopColor: '#DCFCE7',
+    borderTopColor: '#DCE6E0',
     justifyContent: 'space-around',
     alignItems: 'center',
     paddingBottom: 8,
   },
   navItem: {
     alignItems: 'center',
-    minWidth: 56,
+    minWidth: 48,
+    flex: 1,
   },
   navIcon: {
     fontSize: 20,
@@ -334,18 +321,18 @@ const styles = StyleSheet.create({
   navText: {
     fontSize: 10,
     fontWeight: '500',
-    color: '#86EFAC',
+    color: '#65776E',
     marginTop: 3,
   },
   activeText: {
-    color: '#16A34A',
+    color: '#236B4C',
     fontWeight: '600',
   },
   activeDot: {
     width: 4,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#16A34A',
+    backgroundColor: '#236B4C',
     marginTop: 3,
   },
   sellButtonContainer: {
