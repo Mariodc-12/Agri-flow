@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -42,6 +42,27 @@ export class AdminController {
   @Get('verifications')
   verifications(@CurrentUser() adminId: string, @Query('q') q?: string) {
     return this.admin.verifications(adminId, q);
+  }
+
+
+  @Patch('users/:id/suspend')
+  suspendUser(@CurrentUser() adminId: string, @Param('id') id: string, @Body('reason') reason?: string) {
+    return this.admin.suspendUser(adminId, id, reason);
+  }
+
+  @Patch('users/:id/reinstate')
+  reinstateUser(@CurrentUser() adminId: string, @Param('id') id: string) {
+    return this.admin.reinstateUser(adminId, id);
+  }
+
+  @Delete('listings/:id')
+  removeListing(@CurrentUser() adminId: string, @Param('id') id: string, @Body('reason') reason?: string) {
+    return this.admin.removeListing(adminId, id, reason);
+  }
+
+  @Get('audit-logs')
+  auditLogs(@CurrentUser() adminId: string, @Query('limit') limit?: string) {
+    return this.admin.auditLogs(adminId, Number(limit) || 100);
   }
 
   @Get('transactions')
