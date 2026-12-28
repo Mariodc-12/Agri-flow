@@ -210,7 +210,7 @@ export default function DealsScreen({ user }: { user: any }) {
       case 'AWAITING_PAYMENT':
         return { bg: '#FEF3C7', text: '#92400E', label: 'Awaiting Payment' };
       case 'LOCKED':
-        return { bg: '#E5EEF6', text: '#315F91', label: 'Payment Confirmed' };
+        return { bg: '#E5EEF6', text: '#315F91', label: 'Payment Verification Required' };
       case 'CANCELLED':
         return { bg: '#F1F5F9', text: '#475569', label: 'Cancelled' };
       case 'COMPLETED':
@@ -322,7 +322,7 @@ export default function DealsScreen({ user }: { user: any }) {
             </TouchableOpacity>
           )}
 
-          {isBuyer && item.status === 'LOCKED' && (
+          {isBuyer && item.status === 'LOCKED' && item.paymentStatus === 'PAID' && (
             <TouchableOpacity 
               style={styles.completeBtn}
               onPress={() => handleComplete(item.id)}
