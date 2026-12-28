@@ -1,19 +1,19 @@
-import React, { useEffect, useState } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  FlatList, 
-  ActivityIndicator, 
-  RefreshControl, 
-  TextInput, 
-  TouchableOpacity, 
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  RefreshControl,
+  TextInput,
+  TouchableOpacity,
   Linking,
   Alert,
   SafeAreaView,
   StatusBar,
   Platform,
-  Image
+  Image,
 } from 'react-native';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -25,9 +25,34 @@ interface MarketWatchProps {
 
 const CATEGORIES = ['All', 'Grains', 'Vegetables', 'Fruits', 'Tubers'];
 
+function ListingImage({ uri, crop }: { uri?: string; crop: string }) {
+  const [failed, setFailed] = useState(false);
+
+  if (!uri || failed) {
+    return (
+      <View style={styles.imageFallback}>
+        <View style={styles.fallbackMark}>
+          <Text style={styles.fallbackMarkText}>AF</Text>
+        </View>
+        <Text style={styles.fallbackTitle}>{crop}</Text>
+        <Text style={styles.fallbackCaption}>Photo not provided</Text>
+      </View>
+    );
+  }
+
+  return (
+    <Image
+      source={{ uri }}
+      style={styles.cardImage}
+      resizeMode="cover"
+      onError={() => setFailed(true)}
+      accessibilityLabel={crop + ' for sale'}
+    />
+  );
+}
+
 export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
   const [products, setProducts] = useState<any[]>([]);
-  const [filteredProducts, setFilteredProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -36,11 +61,11 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
   const fetchMarketData = async () => {
     try {
       const response = await fetch(`${API_BASE_URL}/products`);
+      if (!response.ok) throw new Error('Unable to load market listings');
       const data = await response.json();
-      setProducts(data);
-      setFilteredProducts(data);
+      setProducts(Array.isArray(data) ? data : []);
     } catch (error) {
-      console.error("Market fetch error:", error);
+      console.error('Market fetch error:', error);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -51,49 +76,40 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
     fetchMarketData();
   }, []);
 
-  const filterData = (query: string, category: string) => {
-    let result = products;
+  const filteredProducts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
 
-    if (category !== 'All') {
-      result = result.filter((item) => 
-        item.category?.toLowerCase() === category.toLowerCase()
-      );
+    return products.filter((item) => {
+      const crop = String(item.crop || '').toLowerCase();
+      const location = String(item.location || '').toLowerCase();
+      const category = String(item.category || '').toLowerCase();
+      const matchesCategory =
+        selectedCategory === 'All' || category === selectedCategory.toLowerCase();
+      const matchesSearch =
+        !query || crop.includes(query) || location.includes(query);
+      return matchesCategory && matchesSearch;
+    });
+  }, [products, searchQuery, selectedCategory]);
+
+  const makeCall = async (phoneNumber?: string) => {
+    if (!phoneNumber) {
+      showAlert('Contact unavailable', 'The seller has not added a contact number.');
+      return;
     }
 
-    if (query.trim() !== '') {
-      result = result.filter((item) => 
-        item.crop.toLowerCase().includes(query.toLowerCase()) ||
-        item.location.toLowerCase().includes(query.toLowerCase())
-      );
-    }
-
-    setFilteredProducts(result);
-  };
-
-  const handleSearch = (text: string) => {
-    setSearchQuery(text);
-    filterData(text, selectedCategory);
-  };
-
-  const handleCategorySelect = (category: string) => {
-    setSelectedCategory(category);
-    filterData(searchQuery, category);
-  };
-
-  const makeCall = (phoneNumber: string) => {
-    if (phoneNumber) {
-      Linking.openURL(`tel:${phoneNumber}`);
-    } else {
-      Alert.alert("Contact Unavailable", "Farmer phone number is not available for this listing.");
+    try {
+      await Linking.openURL('tel:' + phoneNumber);
+    } catch (error) {
+      showAlert('Unable to call', 'Please try again from a device with calling enabled.');
     }
   };
 
   const showAlert = (title: string, message: string, onOk?: () => void) => {
     if (Platform.OS === 'web') {
-      alert(`${title}: ${message}`);
+      alert(title + ': ' + message);
       if (onOk) onOk();
     } else {
-      Alert.alert(title, message, [{ text: "OK", onPress: onOk }]);
+      Alert.alert(title, message, [{ text: 'OK', onPress: onOk }]);
     }
   };
 
@@ -106,503 +122,669 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
       });
 
       if (response.ok) {
-        showAlert("Offer Sent ✅", "The seller has been notified. You'll see their response in the Deals tab.");
+        showAlert(
+          'Offer sent',
+          'The seller has been notified. You can follow their response in your Deals.'
+        );
         fetchMarketData();
       } else {
         const errorData = await response.json();
-        showAlert("Action Failed", errorData.message || "Could not send offer.");
+        showAlert('Offer not sent', errorData.message || 'Could not send your offer.');
       }
     } catch (error) {
-      showAlert("Network Error", "Unable to connect to AgriFlow servers.");
+      showAlert('Connection problem', 'Unable to connect to AgriFlow. Please try again.');
     }
   };
 
   const handleMakeOffer = (productId: string, crop: string) => {
+    const message =
+      'Send an offer at the listed price for ' +
+      crop +
+      '? The seller can accept or decline. Funds are only held in escrow after the offer is accepted.';
+
     if (Platform.OS === 'web') {
-      const confirmed = window.confirm(
-        `Send an offer at the listed price for ${crop}? The seller will review it and can accept or decline. Funds are only held in escrow once your offer is accepted.`
-      );
-      if (confirmed) {
-        sendOffer(productId);
-      }
-    } else {
-      Alert.alert(
-        "Make an Offer",
-        `Send an offer at the listed price for ${crop}? The seller will review it and can accept or decline. Funds are only held in escrow once your offer is accepted.`,
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Send Offer", onPress: () => sendOffer(productId) }
-        ]
-      );
+      if (window.confirm(message)) sendOffer(productId);
+      return;
     }
+
+    Alert.alert('Make an offer', message, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Send offer', onPress: () => sendOffer(productId) },
+    ]);
   };
 
-  const renderProduct = ({ item }: any) => (
-    <View style={styles.card}>
-      {item.images && item.images.length > 0 && (
-        <Image source={{ uri: item.images[0] }} style={styles.cardImage} />
-      )}
-      <View style={styles.cardHeader}>
-        <View style={styles.headerTitleGroup}>
-          <Text style={styles.cropName}>{item.crop}</Text>
-          <View style={styles.locationBadge}>
-            <Text style={styles.locationText}>📍 {item.location}</Text>
+  const renderProduct = ({ item }: { item: any }) => {
+    const crop = item.crop || 'Produce';
+    const quantity = item.quantity == null ? '—' : item.quantity;
+    const unit = item.unit || 'units';
+    const price =
+      typeof item.price === 'number'
+        ? '₦' + item.price.toLocaleString('en-NG')
+        : item.price
+          ? '₦' + Number(item.price).toLocaleString('en-NG')
+          : 'Price on request';
+    const sellerName = item.farmer?.name || 'AgriFlow member';
+    const imageUri =
+      Array.isArray(item.images) && typeof item.images[0] === 'string'
+        ? item.images[0]
+        : undefined;
+
+    return (
+      <View style={styles.card}>
+        <ListingImage uri={imageUri} crop={crop} />
+
+        <View style={styles.cardBody}>
+          <View style={styles.productTop}>
+            <View style={styles.productTitleGroup}>
+              <Text style={styles.cropName}>{crop}</Text>
+              <Text style={styles.locationText}>{item.location || 'Location not specified'}</Text>
+            </View>
+            <View style={styles.priceContainer}>
+              <Text style={styles.priceLabel}>ASKING PRICE</Text>
+              <Text style={styles.price}>{price}</Text>
+            </View>
+          </View>
+
+          <View style={styles.stockLine}>
+            <Text style={styles.stockLabel}>Available</Text>
+            <Text style={styles.stockValue}>{quantity} {unit}</Text>
+          </View>
+
+          <View style={styles.trustNote}>
+            <Text style={styles.trustMark}>✓</Text>
+            <Text style={styles.trustText}>Escrow begins after the seller accepts your offer.</Text>
+          </View>
+
+          <View style={styles.cardFooter}>
+            <View style={styles.sellerInfo}>
+              <View style={styles.avatarCircle}>
+                <Text style={styles.avatarText}>
+                  {String(sellerName).trim().charAt(0).toUpperCase() || 'A'}
+                </Text>
+              </View>
+              <View style={styles.sellerCopy}>
+                <Text style={styles.sellerLabel}>Sold by</Text>
+                <Text style={styles.farmerName} numberOfLines={1}>{sellerName}</Text>
+              </View>
+            </View>
+
+            <View style={styles.buttonGroup}>
+              <TouchableOpacity
+                style={styles.contactButton}
+                onPress={() => makeCall(item.farmer?.phone)}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={'Call ' + sellerName}
+              >
+                <Text style={styles.contactButtonText}>Call</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.offerButton}
+                onPress={() => handleMakeOffer(item.id, crop)}
+                activeOpacity={0.82}
+                accessibilityRole="button"
+              >
+                <Text style={styles.offerButtonText}>Make offer</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
-        <View style={styles.priceContainer}>
-          <Text style={styles.priceLabel}>PRICE</Text>
-          <Text style={styles.price}>₦{item.price.toLocaleString()}</Text>
-        </View>
       </View>
-      
-      <View style={styles.metricRow}>
-        <View style={styles.metricChip}>
-          <Text style={styles.metricLabel}>Stock</Text>
-          <Text style={styles.metricValue}>{item.quantity} {item.unit}</Text>
-        </View>
-        <View style={styles.metricChip}>
-          <Text style={styles.metricLabel}>Protection</Text>
-          <Text style={styles.escrowTag}>🛡️ Escrow Protected</Text>
-        </View>
-      </View>
-
-      <View style={styles.footer}>
-        <View style={styles.sellerInfo}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarText}>{(item.farmer?.name || 'A')[0].toUpperCase()}</Text>
-          </View>
-          <View>
-            <Text style={styles.sellerLabel}>SELLER</Text>
-            <Text style={styles.farmerName} numberOfLines={1}>{item.farmer?.name || 'AgriFlow Member'}</Text>
-          </View>
-        </View>
-
-        <View style={styles.buttonGroup}>
-          <TouchableOpacity 
-            style={styles.contactButton} 
-            onPress={() => makeCall(item.farmer?.phone)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.contactIcon}>📞</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity 
-            style={styles.secureButton} 
-            onPress={() => handleMakeOffer(item.id, item.crop)}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.secureButtonText}>Make Offer</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" />
-      
-      {/* App Bar Header */}
-      <View style={styles.headerContainer}>
-        <View>
-          <Text style={styles.greeting}>Marketplace</Text>
-          <Text style={styles.subtext}>Live wholesale produce feed</Text>
-        </View>
-        <View style={styles.headerRight}>
-          <View style={styles.badgeCount}>
-            <Text style={styles.badgeText}>{filteredProducts.length} Live</Text>
-          </View>
-          <TouchableOpacity style={styles.pricesButton} onPress={onViewPrices} activeOpacity={0.8}>
-            <Text style={styles.pricesButtonText}>📊 Prices</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <StatusBar barStyle="dark-content" backgroundColor={COLORS.canvas} />
 
-      {/* Search Input Bar */}
-      <View style={styles.searchContainer}>
-        <Text style={styles.searchIcon}>🔍</Text>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search crop or market location..."
-          placeholderTextColor="#94A3B8"
-          value={searchQuery}
-          onChangeText={handleSearch}
-        />
-        {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => handleSearch('')}>
-            <Text style={styles.clearIcon}>✕</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Category Pills */}
-      <View style={styles.categoryWrapper}>
-        <FlatList
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          data={CATEGORIES}
-          keyExtractor={(item) => item}
-          contentContainerStyle={styles.categoryList}
-          renderItem={({ item }) => {
-            const isSelected = selectedCategory === item;
-            return (
+      <FlatList
+        data={loading ? [] : filteredProducts}
+        keyExtractor={(item, index) => item.id ? String(item.id) : String(index)}
+        renderItem={renderProduct}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={COLORS.green}
+            colors={[COLORS.green]}
+            onRefresh={() => {
+              setRefreshing(true);
+              fetchMarketData();
+            }}
+          />
+        }
+        ListHeaderComponent={
+          <View>
+            <View style={styles.topBar}>
+              <View style={styles.brandLockup}>
+                <View style={styles.brandSymbol}>
+                  <Text style={styles.brandSymbolText}>a</Text>
+                </View>
+                <Text style={styles.brandName}>agriflow</Text>
+              </View>
               <TouchableOpacity
-                style={[styles.categoryChip, isSelected && styles.categoryChipActive]}
-                onPress={() => handleCategorySelect(item)}
+                style={styles.pricesButton}
+                onPress={onViewPrices}
+                activeOpacity={0.75}
+                accessibilityRole="button"
               >
-                <Text style={[styles.categoryText, isSelected && styles.categoryTextActive]}>
-                  {item}
-                </Text>
+                <Text style={styles.pricesButtonText}>Market prices <Text style={styles.pricesArrow}>↗</Text></Text>
               </TouchableOpacity>
-            );
-          }}
-        />
-      </View>
-
-      {/* Content List */}
-      {loading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color="#059669" />
-          <Text style={styles.loadingText}>Fetching active market listings...</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filteredProducts}
-          keyExtractor={(item) => item.id}
-          renderItem={renderProduct}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl 
-              refreshing={refreshing} 
-              tintColor="#059669"
-              onRefresh={() => {
-                setRefreshing(true);
-                fetchMarketData();
-              }} 
-            />
-          }
-          ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>🌾</Text>
-              <Text style={styles.emptyTitle}>No Produce Found</Text>
-              <Text style={styles.emptySubtext}>Try refining your search terms or selecting a different category.</Text>
             </View>
-          }
-        />
-      )}
+
+            <View style={styles.headingBlock}>
+              <Text style={styles.heading}>Find fresh produce.</Text>
+              <Text style={styles.subheading}>Buy directly from growers across Nigeria.</Text>
+              <View style={styles.harvestStroke} />
+            </View>
+
+            <View style={styles.searchContainer}>
+              <Text style={styles.searchIcon}>⌕</Text>
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search crops or locations"
+                placeholderTextColor={COLORS.muted}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                returnKeyType="search"
+                accessibilityLabel="Search crops or market locations"
+              />
+              {searchQuery.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => setSearchQuery('')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                >
+                  <Text style={styles.clearIcon}>×</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <FlatList
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              data={CATEGORIES}
+              keyExtractor={(item) => item}
+              contentContainerStyle={styles.categoryList}
+              renderItem={({ item }) => {
+                const active = selectedCategory === item;
+                return (
+                  <TouchableOpacity
+                    style={[styles.categoryItem, active && styles.categoryItemActive]}
+                    onPress={() => setSelectedCategory(item)}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.categoryText, active && styles.categoryTextActive]}>
+                      {item}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              }}
+            />
+
+            <View style={styles.resultsRow}>
+              <Text style={styles.resultsTitle}>Available produce</Text>
+              <Text style={styles.resultsCount}>
+                {loading ? 'Loading…' : filteredProducts.length + (filteredProducts.length === 1 ? ' listing' : ' listings')}
+              </Text>
+            </View>
+
+            {loading && (
+              <View style={styles.loadingState}>
+                <ActivityIndicator size="small" color={COLORS.green} />
+                <Text style={styles.loadingText}>Loading fresh listings</Text>
+              </View>
+            )}
+          </View>
+        }
+        ListEmptyComponent={
+          !loading ? (
+            <View style={styles.emptyContainer}>
+              <View style={styles.emptyMark}>
+                <Text style={styles.emptyMarkText}>AF</Text>
+              </View>
+              <Text style={styles.emptyTitle}>Nothing here just yet</Text>
+              <Text style={styles.emptySubtext}>
+                Try another crop, location or category. New produce listings will appear here.
+              </Text>
+              {(searchQuery.length > 0 || selectedCategory !== 'All') && (
+                <TouchableOpacity
+                  style={styles.resetButton}
+                  onPress={() => {
+                    setSearchQuery('');
+                    setSelectedCategory('All');
+                  }}
+                >
+                  <Text style={styles.resetButtonText}>Clear filters</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : null
+        }
+      />
     </SafeAreaView>
   );
 }
 
+const COLORS = {
+  canvas: '#F4F7F5',
+  surface: '#FFFFFF',
+  ink: '#172923',
+  secondary: '#52665E',
+  muted: '#7A8B83',
+  line: '#DCE6E0',
+  soft: '#EAF1EC',
+  green: '#236B4C',
+  greenDark: '#174B37',
+  greenPale: '#E5F0E9',
+};
+
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: '#F1F5F9' 
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.canvas,
   },
-  center: { 
-    flex: 1, 
-    justifyContent: 'center', 
-    alignItems: 'center' 
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 14,
-    color: '#64748B',
-    fontWeight: '500'
-  },
-  headerContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  listContent: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 12
+    paddingTop: Platform.OS === 'android' ? 14 : 8,
+    paddingBottom: 34,
   },
-  greeting: { 
-    fontSize: 28, 
-    fontWeight: '800', 
-    color: '#0F172A',
-    letterSpacing: -0.5
+  topBar: {
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 28,
   },
-  subtext: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 2
+  brandLockup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  badgeCount: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#BBF7D0'
+  brandSymbol: {
+    width: 30,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: COLORS.greenDark,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  headerRight: {
-    alignItems: 'flex-end',
-    gap: 6,
+  brandSymbolText: {
+    color: '#FFFFFF',
+    fontSize: 22,
+    lineHeight: 25,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'web' ? 'Georgia' : undefined,
+  },
+  brandName: {
+    color: COLORS.ink,
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.7,
   },
   pricesButton: {
-    backgroundColor: '#0F172A',
+    paddingVertical: 9,
     paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    borderRadius: 9,
+    backgroundColor: COLORS.greenDark,
   },
   pricesButtonText: {
-    color: 'white',
+    color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '700',
   },
-  badgeText: {
-    color: '#15803D',
-    fontSize: 12,
-    fontWeight: '700'
+  pricesArrow: {
+    color: '#BFE0CB',
+    fontSize: 14,
   },
-  searchContainer: { 
+  headingBlock: {
+    marginBottom: 22,
+    position: 'relative',
+  },
+  heading: {
+    color: COLORS.ink,
+    fontSize: 31,
+    lineHeight: 38,
+    letterSpacing: -1.2,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'web' ? 'Georgia' : undefined,
+  },
+  subheading: {
+    color: COLORS.secondary,
+    fontSize: 14,
+    lineHeight: 21,
+    marginTop: 5,
+  },
+  harvestStroke: {
+    width: 54,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: COLORS.green,
+    marginTop: 13,
+    transform: [{ rotate: '-3deg' }],
+  },
+  searchContainer: {
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'white', 
-    marginHorizontal: 20,
-    marginBottom: 12,
-    paddingHorizontal: 14,
-    borderRadius: 14,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.03,
-    shadowRadius: 2,
-    elevation: 1,
+    borderColor: COLORS.line,
+    borderRadius: 11,
+    paddingHorizontal: 14,
+    marginBottom: 17,
   },
   searchIcon: {
-    marginRight: 8,
-    fontSize: 16
-  },
-  clearIcon: {
-    color: '#94A3B8',
-    fontSize: 16,
-    padding: 4
+    color: COLORS.green,
+    fontSize: 27,
+    lineHeight: 30,
+    marginRight: 9,
   },
   searchInput: {
     flex: 1,
-    height: 46,
-    fontSize: 15,
-    color: '#0F172A'
-  },
-  categoryWrapper: {
-    marginBottom: 12,
+    height: 50,
+    color: COLORS.ink,
+    fontSize: 14,
+    outlineStyle: 'none',
+  } as any,
+  clearIcon: {
+    color: COLORS.secondary,
+    fontSize: 23,
+    paddingHorizontal: 5,
   },
   categoryList: {
-    paddingHorizontal: 20,
     gap: 8,
+    paddingBottom: 22,
   },
-  categoryChip: {
-    backgroundColor: '#E2E8F0',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 20,
+  categoryItem: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 8,
+    backgroundColor: '#E7EDE9',
   },
-  categoryChipActive: {
-    backgroundColor: '#059669',
+  categoryItemActive: {
+    backgroundColor: COLORS.greenDark,
   },
   categoryText: {
+    color: COLORS.secondary,
     fontSize: 13,
     fontWeight: '600',
-    color: '#475569',
   },
   categoryTextActive: {
-    color: 'white',
+    color: '#FFFFFF',
   },
-  listContent: { 
-    paddingHorizontal: 20,
-    paddingBottom: 40 
+  resultsRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    marginBottom: 13,
   },
-  card: { 
-    backgroundColor: 'white', 
-    borderRadius: 20, 
-    padding: 16, 
+  resultsTitle: {
+    color: COLORS.ink,
+    fontSize: 19,
+    fontWeight: '700',
+    letterSpacing: -0.45,
+    fontFamily: Platform.OS === 'web' ? 'Georgia' : undefined,
+  },
+  resultsCount: {
+    color: COLORS.muted,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  loadingState: {
+    minHeight: 140,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  loadingText: {
+    color: COLORS.secondary,
+    fontSize: 13,
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
     marginBottom: 16,
+    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
+    borderColor: COLORS.line,
   },
   cardImage: {
     width: '100%',
-    height: 160,
+    height: 174,
+    backgroundColor: COLORS.soft,
+  },
+  imageFallback: {
+    height: 174,
+    backgroundColor: '#E7F0E9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fallbackMark: {
+    width: 42,
+    height: 42,
     borderRadius: 14,
-    marginBottom: 14,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: COLORS.greenDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
   },
-  cardHeader: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'flex-start' 
+  fallbackMarkText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: -0.5,
   },
-  headerTitleGroup: {
+  fallbackTitle: {
+    color: COLORS.ink,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  fallbackCaption: {
+    color: COLORS.secondary,
+    fontSize: 11,
+    marginTop: 3,
+  },
+  cardBody: {
+    padding: 15,
+  },
+  productTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  productTitleGroup: {
     flex: 1,
-    marginRight: 10
+    minWidth: 0,
   },
-  cropName: { 
-    fontSize: 20, 
-    fontWeight: '700', 
-    color: '#0F172A',
-    marginBottom: 4
+  cropName: {
+    color: COLORS.ink,
+    fontSize: 21,
+    lineHeight: 27,
+    fontWeight: '700',
+    letterSpacing: -0.6,
   },
-  locationBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#F8FAFC',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#F1F5F9'
-  },
-  locationText: { 
-    fontSize: 12, 
-    color: '#64748B', 
-    fontWeight: '500' 
+  locationText: {
+    color: COLORS.secondary,
+    fontSize: 12,
+    marginTop: 4,
   },
   priceContainer: {
-    alignItems: 'flex-end'
+    alignItems: 'flex-end',
+    maxWidth: '48%',
   },
   priceLabel: {
-    fontSize: 10,
+    color: COLORS.muted,
+    fontSize: 9,
     fontWeight: '700',
-    color: '#94A3B8',
-    letterSpacing: 0.5
+    letterSpacing: 0.8,
+    marginBottom: 3,
   },
-  price: { 
-    fontSize: 18, 
-    fontWeight: '800', 
-    color: '#059669' 
+  price: {
+    color: COLORS.greenDark,
+    fontSize: 18,
+    fontWeight: '800',
+    textAlign: 'right',
   },
-  metricRow: {
+  stockLine: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 14,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 17,
+    paddingVertical: 11,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: '#E8EFEB',
   },
-  metricChip: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#F1F5F9'
+  stockLabel: {
+    color: COLORS.muted,
+    fontSize: 12,
   },
-  metricLabel: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '600',
-    marginBottom: 2
-  },
-  metricValue: {
+  stockValue: {
+    color: COLORS.ink,
     fontSize: 13,
     fontWeight: '700',
-    color: '#1E293B'
   },
-  escrowTag: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#0284C7'
+  trustNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingTop: 12,
   },
-  footer: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    marginTop: 16, 
-    paddingTop: 12, 
-    borderTopWidth: 1, 
-    borderTopColor: '#F1F5F9' 
+  trustMark: {
+    color: COLORS.green,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  trustText: {
+    color: COLORS.secondary,
+    fontSize: 11,
+    flex: 1,
+    lineHeight: 16,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 15,
   },
   sellerInfo: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
-    marginRight: 8
+    minWidth: 0,
   },
   avatarCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#E0E7FF',
-    justifyContent: 'center',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.greenPale,
     alignItems: 'center',
-    marginRight: 8
+    justifyContent: 'center',
+    marginRight: 9,
   },
   avatarText: {
-    color: '#4338CA',
-    fontWeight: '700',
-    fontSize: 13
+    color: COLORS.greenDark,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  sellerCopy: {
+    flex: 1,
+    minWidth: 0,
   },
   sellerLabel: {
-    fontSize: 9,
-    color: '#94A3B8',
+    color: COLORS.muted,
+    fontSize: 10,
+    marginBottom: 2,
+  },
+  farmerName: {
+    color: COLORS.ink,
+    fontSize: 12,
     fontWeight: '700',
-    letterSpacing: 0.5
   },
-  farmerName: { 
-    fontSize: 13, 
-    color: '#334155', 
-    fontWeight: '600'
-  },
-  buttonGroup: { 
-    flexDirection: 'row', 
+  buttonGroup: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
+    gap: 7,
   },
-  contactButton: { 
-    backgroundColor: '#F8FAFC', 
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
+  contactButton: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#E2E8F0'
+    borderColor: COLORS.line,
+    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  contactIcon: { 
-    fontSize: 16 
+  contactButtonText: {
+    color: COLORS.ink,
+    fontSize: 12,
+    fontWeight: '700',
   },
-  secureButton: { 
-    backgroundColor: '#059669', 
-    paddingVertical: 10, 
-    paddingHorizontal: 14, 
-    borderRadius: 10,
-    shadowColor: '#059669',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2
+  offerButton: {
+    minHeight: 40,
+    paddingHorizontal: 13,
+    borderRadius: 8,
+    backgroundColor: COLORS.green,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  secureButtonText: { 
-    color: 'white', 
-    fontWeight: '700', 
-    fontSize: 13 
+  offerButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   emptyContainer: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 20
+    paddingVertical: 48,
+    paddingHorizontal: 24,
   },
-  emptyIcon: {
-    fontSize: 48,
-    marginBottom: 12
+  emptyMark: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    backgroundColor: COLORS.greenDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 15,
+  },
+  emptyMarkText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 16,
   },
   emptyTitle: {
+    color: COLORS.ink,
     fontSize: 18,
     fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 6
+    fontFamily: Platform.OS === 'web' ? 'Georgia' : undefined,
   },
   emptySubtext: {
+    color: COLORS.secondary,
     fontSize: 13,
-    color: '#94A3B8',
+    lineHeight: 20,
     textAlign: 'center',
-    lineHeight: 18
-  }
+    marginTop: 7,
+    maxWidth: 290,
+  },
+  resetButton: {
+    marginTop: 17,
+    paddingVertical: 10,
+    paddingHorizontal: 15,
+    borderRadius: 8,
+    backgroundColor: COLORS.greenDark,
+  },
+  resetButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
 });
