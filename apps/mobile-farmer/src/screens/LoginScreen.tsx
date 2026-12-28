@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import { 
   View, 
   Text, 
@@ -40,10 +41,9 @@ export default function LoginScreen({ onLoginSuccess, onRegisterPress }: LoginPr
         <View style={styles.card}>
           {/* Header Section */}
           <View style={styles.header}>
-            <View style={styles.logoIcon}>
-              <Text style={styles.logoTextIcon}>🌿</Text>
+            <View style={styles.brandLogoWrap}>
+              <BrandLogo />
             </View>
-            <Text style={styles.title}>AgriFlow</Text>
             <Text style={styles.subtitle}>Welcome back! Log in to manage your farm.</Text>
           </View>
 
@@ -94,7 +94,7 @@ export default function LoginScreen({ onLoginSuccess, onRegisterPress }: LoginPr
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#064E3B', // Deep Emerald background
+    backgroundColor: '#F4F7F5',
   },
   scrollContainer: {
     flexGrow: 1,
@@ -119,6 +119,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 32,
   },
+  brandLogoWrap: { alignItems: 'center', marginBottom: 18 },
   logoIcon: {
     width: 60,
     height: 60,
@@ -132,14 +133,14 @@ const styles = StyleSheet.create({
     fontSize: 30,
   },
   title: {
-    color: '#064E3B',
+    color: '#123A2B',
     fontSize: 26,
     fontWeight: '800',
     textAlign: 'center',
     letterSpacing: -0.5,
   },
   subtitle: {
-    color: '#059669',
+    color: '#236B4C',
     fontSize: 14,
     textAlign: 'center',
     marginTop: 8,
@@ -161,28 +162,28 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   input: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F4F7F5',
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     borderRadius: 12,
     padding: 16,
     fontSize: 16,
     color: '#0F172A',
   },
   button: {
-    backgroundColor: '#059669',
+    backgroundColor: '#236B4C',
     padding: 18,
     borderRadius: 14,
     alignItems: 'center',
     marginTop: 12,
-    shadowColor: '#059669',
+    shadowColor: '#236B4C',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 5,
   },
   buttonDisabled: {
-    backgroundColor: '#A7F3D0',
+    backgroundColor: '#C8DED0',
   },
   buttonText: {
     color: 'white',
@@ -196,17 +197,17 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
   registerPrompt: {
-    color: '#64748B',
+    color: '#586B62',
     fontSize: 14,
   },
   registerLink: {
-    color: '#059669',
+    color: '#236B4C',
     fontSize: 14,
     fontWeight: '700',
   },
   footerText: {
     textAlign: 'center',
-    color: '#64748B',
+    color: '#586B62',
     fontSize: 12,
     marginTop: 24,
     lineHeight: 18,
