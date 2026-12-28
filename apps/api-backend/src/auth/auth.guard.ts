@@ -2,12 +2,13 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from './public.decorator';
 import { verifyToken } from './jwt.util';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  constructor(private reflector: Reflector) {}
+  constructor(private reflector: Reflector, private prisma: PrismaService) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -22,9 +23,17 @@ export class JwtAuthGuard implements CanActivate {
     }
     try {
       const payload = verifyToken(token);
+      const account = await this.prisma.farmer.findUnique({
+        where: { id: payload.sub },
+        select: { id: true, isSuspended: true },
+      });
+      if (!account || account.isSuspended) {
+        throw new UnauthorizedException('This account is unavailable. Contact AgriFlow support.');
+      }
       req.user = { id: payload.sub };
       return true;
-    } catch {
+    } catch (error) {
+      if (error instanceof UnauthorizedException) throw error;
       throw new UnauthorizedException('Your session has expired. Please log in again.');
     }
   }
