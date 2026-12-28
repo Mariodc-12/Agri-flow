@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import { 
   View, 
   Text, 
@@ -201,6 +202,7 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
     <>
       {/* Header Profile Hero */}
       <View style={styles.header}>
+        <BrandLogo />
         <View style={styles.avatarPlaceholder}>
           <Text style={styles.avatarText}>{user.name ? user.name.charAt(0).toUpperCase() : 'A'}</Text>
         </View>
