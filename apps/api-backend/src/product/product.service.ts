@@ -214,7 +214,7 @@ export class ProductService {
     return offer;
   }
 
-  // 2. Farmer accepts an offer: locks escrow, marks the product taken,
+  // 2. Farmer accepts an offer: reserves the product pending payment,
   //    and auto-rejects any other pending offers on the same product.
   async acceptOffer(transactionId: string, farmerId: string) {
     return await this.prisma.$transaction(async (tx) => {
@@ -385,11 +385,11 @@ export class ProductService {
 
     await this.sms.sendSms(
       updated.farmer.phone,
-      `AgriFlow: Delivery confirmed! ₦${(updated.totalAmount - updated.serviceFee).toLocaleString()} released.`,
+      `AgriFlow: Delivery was confirmed. AgriFlow settlement is not enabled yet; no funds were released by this action.`,
     );
     await this.notifications.create(
       updated.farmerId,
-      `Delivery confirmed for ${updated.product.crop}! ₦${(updated.totalAmount - updated.serviceFee).toLocaleString()} released to you.`,
+      `Delivery confirmed for ${updated.product.crop}. AgriFlow settlement is not enabled yet; no funds were released by this action.`,
       'DELIVERY_COMPLETED',
     );
 
