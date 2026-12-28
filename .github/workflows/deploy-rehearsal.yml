@@ -1,0 +1,48 @@
+name: Deploy rehearsal
+on:
+  push:
+    branches: [deploy-db-update]
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: rehearsal
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:rehearsal@localhost:5432/postgres
+      JWT_SECRET: rehearsal-only-secret-value-not-used-anywhere
+      PORT: '3000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --include=dev
+      - name: Create the database as production has it today
+        run: |
+          cp packages/database/prisma/schema.prisma /tmp/new.prisma
+          git show origin/main:packages/database/prisma/schema.prisma > packages/database/prisma/schema.prisma
+          npx prisma db push
+          cp /tmp/new.prisma packages/database/prisma/schema.prisma
+      - name: Run the exact Render build command, twice
+        env:
+          RENDER: 'true'
+        run: |
+          npx prisma generate && npm run build:api
+          npm run build:api
+      - name: Database matches the new schema
+        run: npx prisma migrate diff --from-config-datasource --to-schema packages/database/prisma/schema.prisma --exit-code
+      - name: New API boots and answers
+        run: |
+          node dist/apps/api-backend/main.js &
+          sleep 10
+          curl -fsS http://localhost:3000/health
+          code=$(curl -s -o /tmp/login -w '%{http_code}' -X POST http://localhost:3000/farmer/login -H 'Content-Type: application/json' -d '{"identifier":"nobody@example.com","password":"wrong-password"}')
+          echo "login: $code"; cat /tmp/login
+          test "$code" = 401
