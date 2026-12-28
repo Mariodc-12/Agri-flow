@@ -6,7 +6,7 @@ import {
   Wallet, X,
 } from 'lucide-react';
 
-type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions';
+type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'verification';
 type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; isAdmin: boolean; kycStatus: string; createdAt: string };
 type Row = Record<string, any>;
 type Overview = {
@@ -23,6 +23,7 @@ const nav: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'listings', label: 'Produce listings', icon: Package },
   { id: 'machinery', label: 'Machinery', icon: Tractor },
   { id: 'transactions', label: 'Transactions', icon: CreditCard },
+  { id: 'verification', label: 'KYC review', icon: ShieldCheck },
 ];
 
 const money = (n: number) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 }).format(Number(n || 0));
@@ -93,9 +94,10 @@ function App() {
     setToken(''); setAdmin(null); setOverview(null); setRows([]);
   }, []);
 
-  const request = useCallback(async (path: string, currentToken = token) => {
+  const request = useCallback(async (path: string, currentToken = token, init: RequestInit = {}) => {
     const response = await fetch(API + path, {
-      headers: { Authorization: 'Bearer ' + currentToken, 'Content-Type': 'application/json' },
+      ...init,
+      headers: { Authorization: 'Bearer ' + currentToken, 'Content-Type': 'application/json', ...(init.headers || {}) },
     });
     if (response.status === 401 || response.status === 403) {
       if (response.status === 401) logout();
@@ -146,6 +148,20 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [query, token, page, loadPage]);
 
+  const reviewVerification = async (id: string, action: 'verify' | 'reject') => {
+    const note = action === 'reject' ? window.prompt('Reason for rejecting this verification (optional):') : '';
+    if (note === null) return;
+    try {
+      await request('/farmer/admin/' + id + '/' + action, token, {
+        method: 'PATCH',
+        body: JSON.stringify(action === 'reject' ? { note } : {}),
+      });
+      await loadPage('verification', query);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update verification.');
+    }
+  };
+
   const title = nav.find(n => n.id === page)?.label || 'Overview';
   const filteredRows = useMemo(() => rows, [rows]);
 
@@ -185,7 +201,7 @@ function App() {
 
         {error && <div className="error-banner"><span>{error}</span><button onClick={() => loadPage(page, query)}>Try again</button></div>}
         {page === 'overview' && <OverviewPage data={overview} loading={loading} onNavigate={setPage} />}
-        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} />}
+        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} />}
         <footer className="page-footer"><span>AgriFlow administration</span><span>Operations console <b>•</b> {new Date().getFullYear()}</span></footer>
       </div>
     </main>
@@ -231,7 +247,7 @@ function Status({ value }: { value?: string }) {
   return <span className={'status status-' + state.replace(/\s/g, '-')}>{state}</span>;
 }
 
-function DataPage({ page, rows, query, setQuery, loading }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean }) {
+function DataPage({ page, rows, query, setQuery, loading, onReview }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean; onReview: (id: string, action: 'verify' | 'reject') => void }) {
   const config: Record<Exclude<Page, 'overview'>, { search: string; columns: { label: string; render: (r: Row) => ReactNode }[] }> = {
     users: { search: 'Search by name, phone, email or location', columns: [
       { label: 'Account', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email || r.username || r.phone}</small></span></div> },
@@ -249,6 +265,13 @@ function DataPage({ page, rows, query, setQuery, loading }: { page: Page; rows: 
       { label: 'Equipment', render: r => <div><b>{r.name}</b><small className="cell-sub">{r.type}</small></div> },
       { label: 'Owner', render: r => r.owner?.name || '—' }, { label: 'Location', render: r => r.location || '—' },
       { label: 'Rental rate', render: r => money(r.rentalRate) + ' / ' + r.rateUnit }, { label: 'Availability', render: r => <Status value={r.availability} /> }, { label: 'Added', render: r => date(r.createdAt) },
+    ] },
+    verification: { search: 'Search by farmer name, phone or email', columns: [
+      { label: 'Farmer', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.phone}</small></span></div> },
+      { label: 'Document', render: r => <div><a className="document-link" href={r.kycIdUrl} target="_blank" rel="noreferrer">View submitted ID ↗</a><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
+      { label: 'Location', render: r => r.location || '—' },
+      { label: 'Submitted', render: r => date(r.kycSubmittedAt) },
+      { label: 'Review', render: r => <div className="row-actions"><button className="approve-btn" onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
     ] },
     transactions: { search: 'Search crop, buyer, farmer or status', columns: [
       { label: 'Produce', render: r => <div><b>{r.product?.crop || '—'}</b><small className="cell-sub">{r.id.slice(0, 8)}</small></div> },
