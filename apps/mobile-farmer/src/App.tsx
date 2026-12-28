@@ -85,6 +85,17 @@ export default function App() {
     });
     const checkLogin = async () => {
       try {
+        const initialUrl = await Linking.getInitialURL();
+        const resetMatch = initialUrl?.startsWith('agriflow://reset-password')
+          ? initialUrl.match(/[?&]token=([^&]+)/)
+          : null;
+        if (resetMatch?.[1]) {
+          setResetToken(decodeURIComponent(resetMatch[1]));
+          setAuthView('RESET');
+          await clearToken();
+          await AsyncStorage.removeItem(STORAGE_KEY);
+          return;
+        }
         const token = await loadToken();
         const savedUser = await AsyncStorage.getItem(STORAGE_KEY);
         if (token && savedUser) {
@@ -123,7 +134,6 @@ export default function App() {
       void clearToken();
       void AsyncStorage.removeItem(STORAGE_KEY);
     };
-    Linking.getInitialURL().then(url => url && handleResetLink(url)).catch(() => {});
     const subscription = Linking.addEventListener('url', event => handleResetLink(event.url));
     return () => subscription.remove();
   }, []);
