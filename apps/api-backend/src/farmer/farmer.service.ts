@@ -41,8 +41,11 @@ export class FarmerService {
 
   // Issue a short-lived, single-asset upload signature. The API secret never leaves the server.
   async createKycUploadTicket(userId: string) {
-    const user = await this.prisma.farmer.findUnique({ where: { id: userId }, select: { id: true, kycStatus: true } });
-    if (!user) throw new NotFoundException('Farmer not found');
+    const user = await this.prisma.farmer.findUnique({ where: { id: userId }, select: { id: true, kycStatus: true, accountType: true } });
+    if (!user) throw new NotFoundException('Account not found');
+    if (!['FARMER', 'BOTH'].includes(user.accountType || 'FARMER')) {
+      throw new ForbiddenException('Identity verification is only required for farmer accounts.');
+    }
     if (user.kycStatus === 'VERIFIED') throw new BadRequestException('You are already verified.');
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.CLOUDINARY_API_KEY;
@@ -69,8 +72,14 @@ export class FarmerService {
     });
     if (!response.ok) throw new BadRequestException('Upload not found. Please upload your ID again.');
     const asset: any = await response.json();
-    if (asset.type !== 'authenticated' || asset.resource_type !== 'image' || !asset.bytes) {
-      throw new BadRequestException('The ID must be uploaded as a private authenticated image.');
+    if (
+      asset.type !== 'authenticated' ||
+      asset.resource_type !== 'image' ||
+      !asset.bytes ||
+      Number(asset.bytes) > 10 * 1024 * 1024 ||
+      !/^(jpg|jpeg|png|webp)$/i.test(String(asset.format || ''))
+    ) {
+      throw new BadRequestException('Upload a JPG, PNG or WebP ID image no larger than 10 MB using private authenticated delivery.');
     }
   }
 
@@ -85,10 +94,13 @@ export class FarmerService {
     }
     if (idNumber.length < 6 || idNumber.length > 30) throw new BadRequestException('Enter your ID number.');
     if (!idPublicId) throw new BadRequestException('Upload a photo of your ID.');
-    await this.assertAuthenticatedKycAsset(userId, idPublicId);
     const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('Farmer not found');
+    if (!user) throw new NotFoundException('Account not found');
+    if (!['FARMER', 'BOTH'].includes(user.accountType || 'FARMER')) {
+      throw new ForbiddenException('Identity verification is only required for farmer accounts.');
+    }
     if (user.kycStatus === 'VERIFIED') throw new BadRequestException('You are already verified.');
+    await this.assertAuthenticatedKycAsset(userId, idPublicId);
 
     const updated = await this.prisma.farmer.update({
       where: { id: userId },
@@ -135,6 +147,12 @@ export class FarmerService {
     await this.auth.requireAdmin(adminId);
     const farmer = await this.prisma.farmer.findUnique({ where: { id: farmerId } });
     if (!farmer) throw new NotFoundException('Farmer not found');
+    if (status === 'VERIFIED') {
+      if (!farmer.kycIdPublicId) {
+        throw new BadRequestException('An authenticated identity document must be available before verification.');
+      }
+      await this.assertAuthenticatedKycAsset(farmerId, farmer.kycIdPublicId);
+    }
     if (farmer.id === adminId && status !== 'VERIFIED') {
       throw new ForbiddenException('You cannot change your own verification.');
     }

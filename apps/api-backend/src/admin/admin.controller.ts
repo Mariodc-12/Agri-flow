@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -39,23 +39,27 @@ export class AdminController {
     return this.admin.machinery(adminId, q);
   }
 
-  @Get('verifications')
-  verifications(@CurrentUser() adminId: string, @Query('q') q?: string) {
-    return this.admin.verifications(adminId, q);
-  }
-
-
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @Get('verifications/:id/document')
   async verificationDocument(
     @CurrentUser() adminId: string,
     @Param('id') id: string,
-    @Res({ passthrough: true }) res: any,
+    @Res() response: any,
   ) {
-    const { buffer, contentType } = await this.admin.verificationDocument(adminId, id);
-    res.set({ 'Content-Type': contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
-    return new StreamableFile(buffer);
+    const document = await this.admin.getKycDocument(adminId, id);
+    response.setHeader('Content-Type', document.contentType);
+    response.setHeader('Content-Disposition', 'inline');
+    response.setHeader('Cache-Control', 'private, no-store, max-age=0');
+    response.setHeader('Pragma', 'no-cache');
+    response.setHeader('X-Content-Type-Options', 'nosniff');
+    response.send(document.buffer);
   }
+
+  @Get('verifications')
+  verifications(@CurrentUser() adminId: string, @Query('q') q?: string) {
+    return this.admin.verifications(adminId, q);
+  }
+
 
   @Patch('users/:id/suspend')
   suspendUser(@CurrentUser() adminId: string, @Param('id') id: string, @Body('reason') reason?: string) {

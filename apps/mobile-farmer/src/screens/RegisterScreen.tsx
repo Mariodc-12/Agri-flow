@@ -19,6 +19,7 @@ export interface RegisterData {
   email: string;
   username: string;
   password: string;
+  accountType: 'BUYER' | 'FARMER' | 'BOTH';
 }
 
 interface RegisterProps {
@@ -33,10 +34,11 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [accountType, setAccountType] = useState<'BUYER' | 'FARMER' | 'BOTH' | ''>('');
   const [loading, setLoading] = useState(false);
 
   const handleRegisterPress = async () => {
-    if (!name.trim() || !location.trim() || !phone.trim() || !email.trim() || !username.trim() || !password) {
+    if (!accountType || !name.trim() || !location.trim() || !phone.trim() || !email.trim() || !username.trim() || !password) {
       alert('Please fill in all fields to join AgriFlow.');
       return;
     }
@@ -53,6 +55,7 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
         email: email.trim(),
         username: username.trim(),
         password,
+        accountType,
       });
     } finally {
       setLoading(false);
@@ -77,6 +80,26 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
           {/* Form Section */}
           <View style={styles.form}>
             <View style={styles.inputGroup}>
+              <Text style={styles.label}>How will you use AgriFlow?</Text>
+              <View style={styles.roleOptions}>
+                {([
+                  { value: 'BUYER', title: 'Buyer', hint: 'Buy produce and rent equipment' },
+                  { value: 'FARMER', title: 'Farmer', hint: 'Sell produce and list machinery' },
+                  { value: 'BOTH', title: 'Both', hint: 'Buy and sell on AgriFlow' },
+                ] as const).map(option => (
+                  <TouchableOpacity
+                    key={option.value}
+                    style={[styles.roleOption, accountType === option.value && styles.roleOptionActive]}
+                    onPress={() => setAccountType(option.value)}
+                    disabled={loading}
+                  >
+                    <Text style={[styles.roleTitle, accountType === option.value && styles.roleTitleActive]}>{option.title}</Text>
+                    <Text style={styles.roleHint}>{option.hint}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+            <View style={styles.inputGroup}>
               <Text style={styles.label}>Full Name</Text>
               <TextInput 
                 style={styles.input} 
@@ -88,7 +111,7 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Farm Location</Text>
+              <Text style={styles.label}>Your Location</Text>
               <TextInput 
                 style={styles.input} 
                 placeholder="e.g. Ibadan, Oyo State" 
@@ -250,6 +273,12 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
+  roleOptions: { gap: 8 },
+  roleOption: { borderWidth: 1.5, borderColor: '#DCE5DF', borderRadius: 12, padding: 12, backgroundColor: '#F8FAF9' },
+  roleOptionActive: { borderColor: '#236B4C', backgroundColor: '#EAF5EE' },
+  roleTitle: { color: '#1E293B', fontSize: 14, fontWeight: '700' },
+  roleTitleActive: { color: '#236B4C' },
+  roleHint: { color: '#64748B', fontSize: 12, marginTop: 3 },
   input: {
     backgroundColor: '#F4F7F5',
     borderWidth: 1.5,

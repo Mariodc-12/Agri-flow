@@ -40,8 +40,12 @@ export class AuthService {
     const email = String(body?.email ?? '').trim().toLowerCase();
     const username = String(body?.username ?? '').trim().toLowerCase();
     const password = String(body?.password ?? '');
+    const accountType = String(body?.accountType ?? 'BOTH').toUpperCase();
 
     if (name.length < 2) throw new BadRequestException('Enter your full name.');
+    if (!['BUYER', 'FARMER', 'BOTH'].includes(accountType)) {
+      throw new BadRequestException('Choose whether you are joining as a buyer, farmer or both.');
+    }
     if (!location) throw new BadRequestException('Enter your farm location.');
     if (!PHONE_RE.test(phone)) throw new BadRequestException('Enter a valid phone number.');
     if (!EMAIL_RE.test(email)) throw new BadRequestException('Enter a valid email address.');
@@ -62,12 +66,12 @@ export class AuthService {
         }
         const claimed = await this.prisma.farmer.update({
           where: { id: legacy.id },
-          data: { name, location, email, username, passwordHash },
+          data: { name, location, email, username, passwordHash, accountType },
         });
         return { token: signToken(claimed.id), user: toPublicFarmer(claimed) };
       }
       const created = await this.prisma.farmer.create({
-        data: { name, location, phone, email, username, passwordHash },
+        data: { name, location, phone, email, username, passwordHash, accountType },
       });
       return { token: signToken(created.id), user: toPublicFarmer(created) };
     } catch (e: any) {
@@ -120,7 +124,7 @@ export class AuthService {
 
     const user = await this.prisma.farmer.findUnique({ where: { email } });
     if (user && !user.isSuspended && process.env.RESEND_API_KEY &&
-        process.env.RESEND_FROM_EMAIL && process.env.APP_WEB_URL) {
+        process.env.RESEND_FROM_EMAIL) {
       const rawToken = randomBytes(32).toString('hex');
       const tokenHash = createHash('sha256').update(rawToken).digest('hex');
       await this.prisma.passwordResetToken.create({
@@ -130,7 +134,7 @@ export class AuthService {
           expiresAt: new Date(Date.now() + 30 * 60 * 1000),
         },
       });
-      const resetUrl = new URL('/reset-password', process.env.APP_WEB_URL);
+      const resetUrl = new URL('agriflow://reset-password');
       resetUrl.searchParams.set('token', rawToken);
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -143,7 +147,7 @@ export class AuthService {
           to: [user.email],
           subject: 'Reset your AgriFlow password',
           html: '<p>We received a request to reset your AgriFlow password.</p><p><a href="' +
-            resetUrl.toString() + '">Reset password</a></p><p>This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p>',
+            resetUrl.toString() + '">Reset password in AgriFlow</a></p><p>Open this link on a phone with AgriFlow installed. This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p>',
         }),
       });
       if (!response.ok) {

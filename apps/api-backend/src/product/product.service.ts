@@ -17,6 +17,9 @@ export class ProductService {
     const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('Account not found.');
     if (user.isSuspended) throw new ForbiddenException('This account is suspended. Contact AgriFlow support.');
+    if (!user.isAdmin && !['FARMER', 'BOTH'].includes(user.accountType || 'FARMER')) {
+      throw new ForbiddenException('A farmer or both-role account is required to publish produce or machinery listings.');
+    }
     if (!user.isAdmin && user.kycStatus !== 'VERIFIED') {
       throw new ForbiddenException('Your account must be verified before you can post listings. Submit your ID in Profile.');
     }
@@ -162,9 +165,19 @@ export class ProductService {
     });
   }
 
+  private async assertBuyer(userId: string) {
+    const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Account not found.');
+    if (user.isSuspended) throw new ForbiddenException('This account is suspended. Contact AgriFlow support.');
+    if (!['BUYER', 'BOTH'].includes(user.accountType || 'FARMER')) {
+      throw new ForbiddenException('A buyer or both-role account is required to make purchases.');
+    }
+  }
+
   // 1. Buyer places an offer on a product. Product stays AVAILABLE so
   //    multiple buyers can offer; farmer picks who to accept.
   async createOffer(productId: string, buyerId: string) {
+    await this.assertBuyer(buyerId);
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
       include: { farmer: true },
@@ -356,6 +369,7 @@ export class ProductService {
   }
 
   async completeTransaction(transactionId: string, buyerId: string) {
+    await this.assertBuyer(buyerId);
     const transaction = await this.prisma.transaction.findUnique({
       where: { id: transactionId },
       include: { farmer: true, product: true },

@@ -27,3 +27,5 @@ jobs:
         run: npm test --workspace=api-backend -- --passWithNoTests
       - name: Build admin portal
         run: npm run build --workspace=agriflow-admin
+      - name: Type-check mobile app
+        run: npm run typecheck --workspace=mobile-farmer

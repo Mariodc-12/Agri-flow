@@ -61,6 +61,7 @@ model Farmer {
   name         String
   phone        String        @unique
   location     String
+  accountType  String        @default("FARMER")
   isAdmin      Boolean       @default(false)
   isSuspended  Boolean       @default(false)
   suspendedAt  DateTime?
