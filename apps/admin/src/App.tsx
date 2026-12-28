@@ -64,12 +64,10 @@ function Login({ onLogin }: { onLogin: (identifier: string, password: string) =>
     <aside className="login-aside">
       <div className="aside-orbit orbit-one" /><div className="aside-orbit orbit-two" />
       <div className="aside-content">
-        <span className="aside-kicker">AGRICULTURE, CONNECTED</span>
-        <h2>Every harvest.<br /><em>One clear view.</em></h2>
+          <h2>Every harvest.<br /><em>One clear view.</em></h2>
         <p>One place to oversee people, produce, equipment and the transactions that keep AgriFlow moving.</p>
         <div className="aside-stat"><span className="stat-leaf"><Leaf size={18} /></span><span><b>Built around the people who grow.</b><small>AgriFlow administration</small></span></div>
       </div>
-      <span className="aside-bottom">AG R I F L O W&nbsp;&nbsp; / &nbsp;&nbsp; OPERATIONS</span>
     </aside>
   </main>;
 }
@@ -170,7 +168,6 @@ function App() {
   return <div className="admin-shell">
     <aside className={'sidebar ' + (mobileNav ? 'sidebar-open' : '')}>
       <div className="sidebar-top"><Brand /><button className="icon-btn close-nav" onClick={() => setMobileNav(false)} aria-label="Close menu"><X size={19} /></button></div>
-      <div className="workspace-label">WORKSPACE</div>
       <nav className="side-nav">
         {nav.map(item => {
           const Icon = item.icon;
@@ -195,7 +192,7 @@ function App() {
 
       <div className="page-wrap">
         <div className="page-heading">
-          <div><p className="page-kicker">PLATFORM CONTROL</p><h1>{page === 'overview' ? 'Good morning' : title}<span>{page === 'overview' ? ', ' + (admin.name?.split(' ')[0] || 'Admin') + '.' : ''}</span></h1><p className="page-description">{page === 'overview' ? 'Here is what is happening across AgriFlow today.' : page === 'users' ? 'Review registered farmers and administrators.' : page === 'listings' ? 'Monitor every produce listing on the marketplace.' : page === 'machinery' ? 'Keep track of equipment owners and rental availability.' : page === 'verification' ? 'Review identity documents submitted by farmers.' : 'Follow offers, escrow activity and completed deals.'}</p></div>
+          <div><h1>{page === 'overview' ? 'Good morning' : title}<span>{page === 'overview' ? ', ' + (admin.name?.split(' ')[0] || 'Admin') + '.' : ''}</span></h1><p className="page-description">{page === 'overview' ? 'Here is what is happening across AgriFlow today.' : page === 'users' ? 'Review registered farmers and administrators.' : page === 'listings' ? 'Monitor every produce listing on the marketplace.' : page === 'machinery' ? 'Keep track of equipment owners and rental availability.' : page === 'verification' ? 'Review identity documents submitted by farmers.' : 'Follow offers, escrow activity and completed deals.'}</p></div>
           <div className="heading-tools"><span className="updated-label">{lastUpdated ? 'Updated ' + lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Live overview'}</span><button className="secondary-btn" onClick={() => loadPage(page, query)}><RefreshCw size={15} /> Refresh</button></div>
         </div>
 
