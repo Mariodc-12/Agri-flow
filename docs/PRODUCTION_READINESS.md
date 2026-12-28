@@ -24,19 +24,22 @@ Admin API routes:
 - `DELETE /admin/listings/:id` with optional reason
 - `GET /admin/audit-logs?limit=100`
 
-Suspension is enforced on every authenticated API request and login. Admins cannot suspend themselves or another administrator through this route. Admin listing removal is a soft status change and only applies to available listings. KYC decisions, user suspension/reinstatement and listing removal write audit records. The admin UI exposes user suspension/reinstatement and listing removal. An audit-log viewer still needs to be added.
+Suspension is enforced on every authenticated API request and login. Admins cannot suspend themselves or another administrator through this route. Admin listing removal is a soft status change and only applies to available listings. KYC decisions, user suspension/reinstatement and listing removal write audit records. The admin UI exposes user suspension/reinstatement, listing removal and audit-history viewing.
 
 ## Identity document privacy — NOT COMPLETE
 
 The current database still stores the legacy `kycIdUrl` field and existing Cloudinary uploads may still use public delivery. The admin verification API no longer returns raw document URLs, and the admin UI no longer links directly to them. This reduces accidental exposure through the admin portal but does NOT make already-public Cloudinary assets private.
 
-Before enabling new KYC submissions in production:
-1. Replace client-side unsigned public uploads with backend-authorized authenticated Cloudinary uploads.
-2. Store Cloudinary public IDs and resource metadata, not public delivery URLs.
-3. Add an admin-only server endpoint that generates short-lived authorized access to the exact document.
-4. Inventory existing KYC assets and convert/migrate them to authenticated delivery; verify anonymous delivery returns 401/404 before deleting legacy URLs.
-5. Remove the old `kycIdUrl` field only after migration and verification.
-6. Configure Cloudinary API credentials on the backend only. Never expose the API secret to mobile or web clients.
+New KYC uploads now request a server-issued signature for a unique `kyc/<farmerId>/<uuid>` asset with Cloudinary delivery type `authenticated`. The API secret remains backend-only; the API checks the authenticated Cloudinary resource and confirms the asset belongs to the signed-in farmer before accepting the KYC submission. New submissions store `kycIdPublicId`; `kycIdUrl` is set to null for those submissions. Upload-ticket issuance is rate-limited and signed with `overwrite=false`.
+
+Still required before KYC can be considered production-ready:
+1. Add an admin-only server endpoint that grants short-lived authorized access to the exact authenticated document, and connect it to the admin review UI.
+2. Inventory existing KYC assets and convert/migrate them to authenticated delivery; verify anonymous delivery is denied for originals and derivatives before removing legacy URLs.
+3. Remove the old `kycIdUrl` field only after migration and verification.
+4. Test the upload signature against the configured Cloudinary account, including anonymous-access denial and the Cloudinary Admin API asset lookup.
+5. Configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` on the backend only. Never expose the API secret to mobile or web clients.
+
+Admin KYC review remains paused until secure document viewing is implemented. Do not treat the new upload path as completion of the entire KYC privacy requirement.
 
 Cloudinary authenticated delivery protects originals and transformed derivatives; the standard private delivery type alone is insufficient if transformed derivatives remain publicly accessible. See Cloudinary's access-control documentation: https://cloudinary.com/documentation/control_access_to_media
 
@@ -57,7 +60,7 @@ Scripts are available in the database workspace: `prisma:generate`, `migrate:dep
 ## Still outstanding
 
 - Buyer role model and authorization design. Existing farmer accounts intentionally act as buyers too; do not split them without a data migration plan.
-- Cloudinary secure upload/access and legacy document conversion.
+- Admin-only short-lived access for authenticated KYC documents and legacy document conversion.
 - Client-side forgot/reset password screens.
 - Audit-log page in the admin portal.
 - Payment provider adapter, verified webhooks, ledger, settlement, refunds, disputes and reconciliation.
