@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import { 
   View, 
   Text, 
@@ -242,6 +243,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
         >
           {/* Header */}
           <View style={styles.header}>
+            <BrandLogo />
             <TouchableOpacity style={styles.closeButton} onPress={onCancel}>
               <Text style={styles.closeIcon}>✕</Text>
             </TouchableOpacity>
