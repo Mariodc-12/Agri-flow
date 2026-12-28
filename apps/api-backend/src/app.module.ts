@@ -8,6 +8,7 @@ import { ProductModule } from './product/product.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/auth.guard';
 import { HealthController } from './health.controller';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { HealthController } from './health.controller';
     FarmerModule,
     MarketModule,
     ProductModule,
+    AdminModule,
   ],
   controllers: [HealthController],
   providers: [
