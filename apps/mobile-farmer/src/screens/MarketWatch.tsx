@@ -43,7 +43,7 @@ const CATEGORIES = [
   },
   {
     id: 'Tubers',
-    image: 'https://commons.wikimedia.org/wiki/Special:FilePath/Yam_Tubers_at_bakin_dogo%27s_market_01.jpg?width=500',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/e/e5/Fresh_yams_piled_at_market_stall.jpg',
   },
 ];
 
