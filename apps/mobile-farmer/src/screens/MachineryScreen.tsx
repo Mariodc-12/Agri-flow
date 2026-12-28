@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import {
   View,
   Text,
@@ -66,8 +67,6 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
     });
   }, [equipment, query, selectedType]);
 
-  const location = user.location?.trim() || 'Set your farm location';
-
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.canvas} />
@@ -77,14 +76,7 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.topBar}>
-          <View style={styles.brandLockup}>
-            <View style={styles.brandSymbol}><Text style={styles.brandSymbolText}>a</Text></View>
-            <Text style={styles.brandName}>agriflow</Text>
-          </View>
-          <View style={styles.locationBlock}>
-            <Text style={styles.locationLabel}>EQUIPMENT NEAR</Text>
-            <Text style={styles.locationValue} numberOfLines={1}>{location}</Text>
-          </View>
+          <BrandLogo />
         </View>
 
         <View style={styles.intro}>
