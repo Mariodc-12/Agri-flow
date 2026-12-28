@@ -206,9 +206,13 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
         <View style={styles.avatarPlaceholder}>
           <Text style={styles.avatarText}>{user.name ? user.name.charAt(0).toUpperCase() : 'A'}</Text>
         </View>
-        <Text style={styles.userName}>{user.name}</Text>
+        <Text style={styles.userName} numberOfLines={2} adjustsFontSizeToFit>
+          {user.name?.trim() || 'AgriFlow Farmer'}
+        </Text>
         <View style={styles.locationChip}>
-          <Text style={styles.userLocation}>📍 {user.location}, Nigeria</Text>
+          <Text style={styles.userLocation} numberOfLines={2}>
+            {user.location?.trim() ? `📍 ${user.location.trim()}` : '📍 Location not added'}
+          </Text>
         </View>
       </View>
 
@@ -331,8 +335,9 @@ const styles = StyleSheet.create({
   },
   header: {
     backgroundColor: '#EAF4EE',
-    paddingTop: Platform.OS === 'android' ? 40 : 20,
-    paddingBottom: 50,
+    paddingTop: Platform.OS === 'android' ? 28 : 16,
+    paddingHorizontal: 20,
+    paddingBottom: 48,
     alignItems: 'center',
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
@@ -341,35 +346,46 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
+    alignSelf: 'center',
     backgroundColor: '#236B4C',
     justifyContent: 'center',
     alignItems: 'center',
+    marginTop: 18,
     marginBottom: 12,
     borderWidth: 4,
     borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   avatarText: { 
+    width: '100%',
+    textAlign: 'center',
+    textAlignVertical: 'center',
+    includeFontPadding: false,
+    lineHeight: 44,
     fontSize: 36, 
     fontWeight: '800', 
     color: 'white' 
   },
   userName: { 
+    maxWidth: '100%',
+    textAlign: 'center',
     fontSize: 24, 
     fontWeight: '800', 
-    color: 'white',
+    color: '#123A2B',
     letterSpacing: -0.5 
   },
   locationChip: {
+    maxWidth: '100%',
     backgroundColor: '#DCEDE3',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     borderRadius: 12,
-    marginTop: 6
+    marginTop: 8
   },
   userLocation: { 
-    color: '#DCE5DF', 
+    color: '#315F45', 
     fontSize: 13, 
-    fontWeight: '500' 
+    fontWeight: '600',
+    textAlign: 'center' 
   },
   statsContainer: {
     flexDirection: 'row',
