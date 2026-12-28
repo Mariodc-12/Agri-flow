@@ -39,6 +39,11 @@ export class AdminController {
     return this.admin.machinery(adminId, q);
   }
 
+  @Get('verifications')
+  verifications(@CurrentUser() adminId: string) {
+    return this.admin.verifications(adminId);
+  }
+
   @Get('transactions')
   transactions(@CurrentUser() adminId: string, @Query('q') q?: string) {
     return this.admin.transactions(adminId, q);
