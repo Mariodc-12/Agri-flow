@@ -413,7 +413,7 @@ export class ProductService {
     });
 
     const completedStats = await this.prisma.transaction.aggregate({
-      where: { status: 'COMPLETED' },
+      where: { status: 'COMPLETED', paymentStatus: 'PAID' },
       _sum: { serviceFee: true },
     });
 
