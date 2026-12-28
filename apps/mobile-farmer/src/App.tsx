@@ -7,10 +7,13 @@ import {
   SafeAreaView,
   ActivityIndicator,
   Platform,
+  Linking,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import RegisterScreen, { RegisterData } from './screens/RegisterScreen';
 import LoginScreen from './screens/LoginScreen';
+import ForgotPasswordScreen from './screens/ForgotPasswordScreen';
+import ResetPasswordScreen from './screens/ResetPasswordScreen';
 import MarketWatch from './screens/MarketWatch';
 import MachineryScreen from './screens/MachineryScreen';
 import SellCropScreen from './screens/SellCropScreen';
@@ -23,7 +26,7 @@ import KycScreen from './screens/KycScreen';
 import { installAuthFetch, loadToken, saveToken, clearToken, setUnauthorizedHandler } from './auth/session';
 
 type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC';
-type AuthView = 'REGISTER' | 'LOGIN';
+type AuthView = 'REGISTER' | 'LOGIN' | 'FORGOT' | 'RESET';
 
 interface User {
   id: string;
@@ -33,6 +36,7 @@ interface User {
   email?: string | null;
   username?: string | null;
   isAdmin?: boolean;
+  accountType?: 'BUYER' | 'FARMER' | 'BOTH';
   kycStatus?: string;
   kycNote?: string | null;
 }
@@ -67,6 +71,7 @@ export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [isRegistered, setIsRegistered] = useState(false);
   const [authView, setAuthView] = useState<AuthView>('REGISTER');
+  const [resetToken, setResetToken] = useState('');
   const [currentView, setCurrentView] = useState<ViewState>('MARKET');
   const [user, setUser] = useState<User>({ id: '', name: '', location: '', phone: '' });
   const userRef = useRef<User>(user);
@@ -107,6 +112,22 @@ export default function App() {
     checkLogin();
   }, []);
 
+  useEffect(() => {
+    const handleResetLink = (url: string) => {
+      if (!url.startsWith('agriflow://reset-password')) return;
+      const match = url.match(/[?&]token=([^&]+)/);
+      if (!match?.[1]) return;
+      setResetToken(decodeURIComponent(match[1]));
+      setAuthView('RESET');
+      setIsRegistered(false);
+      void clearToken();
+      void AsyncStorage.removeItem(STORAGE_KEY);
+    };
+    Linking.getInitialURL().then(url => url && handleResetLink(url)).catch(() => {});
+    const subscription = Linking.addEventListener('url', event => handleResetLink(event.url));
+    return () => subscription.remove();
+  }, []);
+
   const pickUser = (d: any): Partial<User> => ({
     id: d.id,
     name: d.name,
@@ -115,6 +136,7 @@ export default function App() {
     email: d.email ?? null,
     username: d.username ?? null,
     isAdmin: d.isAdmin ?? false,
+    accountType: d.accountType ?? 'FARMER',
     kycStatus: d.kycStatus ?? 'UNVERIFIED',
     kycNote: d.kycNote ?? null,
   });
@@ -216,11 +238,18 @@ export default function App() {
   }
 
   if (!isRegistered) {
+    if (authView === 'FORGOT') {
+      return <ForgotPasswordScreen onBack={() => setAuthView('LOGIN')} />;
+    }
+    if (authView === 'RESET') {
+      return <ResetPasswordScreen token={resetToken} onComplete={() => { setResetToken(''); setAuthView('LOGIN'); }} />;
+    }
     if (authView === 'LOGIN') {
       return (
         <LoginScreen
           onLoginSuccess={handleLogin}
           onRegisterPress={() => setAuthView('REGISTER')}
+          onForgotPasswordPress={() => setAuthView('FORGOT')}
         />
       );
     }
