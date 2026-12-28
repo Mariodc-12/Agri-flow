@@ -24,7 +24,28 @@ interface MarketWatchProps {
   onViewPrices: () => void;
 }
 
-const CATEGORIES = ['All', 'Grains', 'Vegetables', 'Fruits', 'Tubers'];
+const CATEGORIES = [
+  {
+    id: 'All',
+    image: 'https://static.euronews.com/articles/stories/08/29/36/88/1200x800_cmsv2_5fb57140-985a-5c5c-919f-47aacfd65c79-8293688.jpg',
+  },
+  {
+    id: 'Grains',
+    image: 'https://www.agilent.com/cs/promotions/images/carbon-enhancement-for-grain-analysis-icp-qqq.jpg',
+  },
+  {
+    id: 'Vegetables',
+    image: 'https://ayomsfoods.com/nigerian-fresh-vegetables-tomatoes-peppers.jpg',
+  },
+  {
+    id: 'Fruits',
+    image: 'https://farmlinkhawaii.com/cdn/shop/articles/Kuilima_market_2_beb035fa-210b-4536-8709-343ef5e3c31d.jpg?v=1745571184',
+  },
+  {
+    id: 'Tubers',
+    image: 'https://static.wixstatic.com/media/cefb0a_231ab418d0b94eef9a80b6a887cc5b2d.jpg',
+  },
+];
 
 function ListingImage({ uri, crop }: { uri?: string; crop: string }) {
   const [failed, setFailed] = useState(false);
@@ -302,20 +323,27 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
               horizontal
               showsHorizontalScrollIndicator={false}
               data={CATEGORIES}
-              keyExtractor={(item) => item}
+              keyExtractor={(item) => item.id}
               contentContainerStyle={styles.categoryList}
               renderItem={({ item }) => {
-                const active = selectedCategory === item;
+                const active = selectedCategory === item.id;
                 return (
                   <TouchableOpacity
                     style={[styles.categoryItem, active && styles.categoryItemActive]}
-                    onPress={() => setSelectedCategory(item)}
+                    onPress={() => setSelectedCategory(item.id)}
                     activeOpacity={0.8}
                     accessibilityRole="button"
+                    accessibilityLabel={item.id + ' category'}
                     accessibilityState={{ selected: active }}
                   >
+                    <Image
+                      source={{ uri: item.image }}
+                      style={styles.categoryPhoto}
+                      resizeMode="cover"
+                      accessibilityIgnoresInvertColors
+                    />
                     <Text style={[styles.categoryText, active && styles.categoryTextActive]}>
-                      {item}
+                      {item.id}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -497,13 +525,22 @@ const styles = StyleSheet.create({
     paddingBottom: 22,
   },
   categoryItem: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 10,
     backgroundColor: '#E7EDE9',
   },
   categoryItemActive: {
     backgroundColor: COLORS.greenDark,
+  },
+  categoryPhoto: {
+    width: 34,
+    height: 34,
+    borderRadius: 7,
+    backgroundColor: COLORS.greenPale,
   },
   categoryText: {
     color: COLORS.secondary,
