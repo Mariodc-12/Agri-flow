@@ -38,6 +38,7 @@ model Transaction {
   paymentStatus String @default("UNPAID")
   paymentReference String? @unique
   paymentPaidAt DateTime?
+  paymentDueAt DateTime?
   createdAt   DateTime @default(now())
   productId   String
   farmerId    String
@@ -72,6 +73,8 @@ model Farmer {
   kycStatus    String        @default("UNVERIFIED")
   kycIdType    String?
   kycNin       String?
+  kycNinLast4  String?
+  kycNinHash   String?
   kycIdUrl     String? // Legacy public URL; retained only for migration of existing records.
   kycIdPublicId String?
   kycNote      String?
@@ -83,6 +86,8 @@ model Farmer {
   equipment    Equipment[]
   transactions Transaction[]
     notifications Notification[]
+
+  @@index([kycNinHash])
 }
 model Notification {
   id        String   @id @default(uuid())

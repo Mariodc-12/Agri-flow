@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'crypto';
+import { idLast4 } from '../auth/kyc-crypto';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -158,16 +159,16 @@ export class AdminService {
       },
       select: {
         id: true, name: true, phone: true, email: true, location: true,
-        kycStatus: true, kycIdType: true, kycNin: true, kycIdPublicId: true,
+        kycStatus: true, kycIdType: true, kycNin: true, kycNinLast4: true, kycIdPublicId: true,
         kycSubmittedAt: true,
       },
       orderBy: { kycSubmittedAt: 'asc' },
       take: 100,
     });
-    return pending.map(({ kycNin, kycIdPublicId, ...farmer }: any) => ({
+    return pending.map(({ kycNin, kycNinLast4, kycIdPublicId, ...farmer }: any) => ({
       ...farmer,
       documentAvailable: !!kycIdPublicId,
-      kycNinLast4: kycNin ? String(kycNin).slice(-4) : null,
+      kycNinLast4: idLast4({ kycNin, kycNinLast4 }),
     }));
   }
 

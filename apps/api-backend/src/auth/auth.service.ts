@@ -12,6 +12,7 @@ import { signToken } from './jwt.util';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_RE = /^[a-z0-9_.]{3,30}$/;
+import { idLast4 } from './kyc-crypto';
 const PHONE_RE = /^\+?\d{10,15}$/;
 // Used so that unknown users cost the same time as wrong passwords.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
@@ -19,8 +20,8 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 /** Everything the app may see about a farmer — never the password hash or ID number. */
 export function toPublicFarmer(f: any) {
   if (!f) return f;
-  const { passwordHash, kycNin, kycIdUrl, kycIdPublicId, ...rest } = f;
-  return { ...rest, hasPassword: !!passwordHash, kycNinLast4: kycNin ? String(kycNin).slice(-4) : null };
+  const { passwordHash, kycNin, kycNinHash, kycIdUrl, kycIdPublicId, ...rest } = f;
+  return { ...rest, hasPassword: !!passwordHash, kycNinLast4: idLast4(f) };
 }
 
 @Injectable()

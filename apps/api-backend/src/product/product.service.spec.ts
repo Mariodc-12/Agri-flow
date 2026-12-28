@@ -20,6 +20,7 @@ describe('ProductService account permissions', () => {
       prisma as unknown as PrismaService,
       sms as unknown as SmsService,
       notifications as unknown as NotificationService,
+      { sweepIfStale: jest.fn() } as any,
     );
   });
 

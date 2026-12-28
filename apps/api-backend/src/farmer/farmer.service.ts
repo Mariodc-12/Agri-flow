@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
+import { encryptIdNumber, hashIdNumber, idLast4, kycEncryptionConfigured } from '../auth/kyc-crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService, toPublicFarmer } from '../auth/auth.service';
 import { NotificationService } from '../notifications/notification.service';
@@ -100,6 +101,15 @@ export class FarmerService {
       throw new ForbiddenException('Identity verification is only required for farmer accounts.');
     }
     if (user.kycStatus === 'VERIFIED') throw new BadRequestException('You are already verified.');
+    if (!kycEncryptionConfigured()) {
+      throw new ServiceUnavailableException('Secure ID storage is not configured yet. Please try again later.');
+    }
+    const idHash = hashIdNumber(idNumber);
+    const duplicate = await this.prisma.farmer.findFirst({
+      where: { kycNinHash: idHash, id: { not: userId }, kycStatus: { in: ['PENDING', 'VERIFIED'] } },
+      select: { id: true },
+    });
+    if (duplicate) throw new BadRequestException('This ID number is already linked to another AgriFlow account.');
     await this.assertAuthenticatedKycAsset(userId, idPublicId);
 
     const updated = await this.prisma.farmer.update({
@@ -107,7 +117,9 @@ export class FarmerService {
       data: {
         kycStatus: 'PENDING',
         kycIdType: idType,
-        kycNin: idNumber,
+        kycNin: encryptIdNumber(idNumber),
+        kycNinLast4: idNumber.slice(-4),
+        kycNinHash: idHash,
         kycIdUrl: null,
         kycIdPublicId: idPublicId,
         kycNote: null,
@@ -138,8 +150,8 @@ export class FarmerService {
     });
     // Admins may see the ID number and photo for review; never the password hash.
     return rows.map((f: any) => {
-      const { passwordHash, kycIdUrl, kycIdPublicId, kycNin, ...rest } = f;
-      return { ...rest, kycNinLast4: kycNin ? String(kycNin).slice(-4) : null, hasKycDocument: !!(kycIdPublicId || kycIdUrl) };
+      const { passwordHash, kycIdUrl, kycIdPublicId, kycNin, kycNinHash, ...rest } = f;
+      return { ...rest, kycNinLast4: idLast4(f), hasKycDocument: !!(kycIdPublicId || kycIdUrl) };
     });
   }
 

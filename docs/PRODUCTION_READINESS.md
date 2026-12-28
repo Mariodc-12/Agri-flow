@@ -71,3 +71,8 @@ The first CI run failed at `npm ci` because the committed workspace lockfile is 
 - Prisma migration baseline for fresh databases.
 - Sentry (or equivalent) instrumentation and alert routing. `SENTRY_DSN` is documented but not wired yet.
 - Full backend/admin/mobile builds and integration tests against a staging database.
+
+## ID number encryption and reservation expiry
+
+- ID numbers are stored AES-256-GCM encrypted (`kycNin`), with the last four digits (`kycNinLast4`) and a keyed hash (`kycNinHash`, used to reject the same ID on two accounts) in separate columns. Set `KYC_ENCRYPTION_KEY` (64 hex chars) on the API only. KYC submission is refused until it is set. Existing plaintext values are encrypted automatically at the first startup with the key present.
+- Accepted offers carry `paymentDueAt` (`PAYMENT_WINDOW_HOURS`, default 24). Unpaid deals past the deadline become `EXPIRED`, the product returns to `AVAILABLE`, and both sides are notified. The sweep runs every 10 minutes and on marketplace/deal loads. A future payment provider must reject payments for `EXPIRED` deals.

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException, BadRequestException, ForbiddenException 
 import { PrismaService } from '../prisma/prisma.service';
 import { SmsService } from '../notifications/sms.service';
 import { NotificationService  } from '../notifications/notification.service';
+import { ReservationExpiryService, paymentWindowMs } from './reservation-expiry.service';
 
 @Injectable()
 export class ProductService {
@@ -9,6 +10,7 @@ export class ProductService {
     private prisma: PrismaService,
     private sms: SmsService,
     private notifications: NotificationService,
+    private expiry: ReservationExpiryService,
   ) {}
 
   // --- MARKETPLACE LOGIC ---
@@ -41,6 +43,7 @@ export class ProductService {
   }
 
   async findAll() {
+    await this.expiry.sweepIfStale();
     return this.prisma.product.findMany({
       where: { status: 'AVAILABLE' },
       include: {
@@ -249,7 +252,7 @@ export class ProductService {
 
       const acceptedOffer = await tx.transaction.update({
         where: { id: transactionId },
-        data: { status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID' },
+        data: { status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', paymentDueAt: new Date(Date.now() + paymentWindowMs()) },
       });
 
       await tx.product.update({
@@ -285,7 +288,7 @@ export class ProductService {
 
       await this.sms.sendSms(
         offer.buyer.phone,
-        `AgriFlow: Your offer of ₦${offer.totalAmount.toLocaleString()} was accepted. Payment is not yet enabled in AgriFlow; do not send money outside the app. We will notify you when secure payment is available.`,
+        `AgriFlow: Your offer of ₦${offer.totalAmount.toLocaleString()} was accepted. Payment is not yet enabled in AgriFlow; do not send money outside the app. We will notify you when secure payment is available. This reservation expires in ${Math.round(paymentWindowMs() / 3600000)}h if payment is not completed.`,
       );
       await this.notifications.create(
         offer.buyerId,
@@ -355,6 +358,7 @@ export class ProductService {
   }
 
   async getDeals(userId: string) {
+    await this.expiry.sweepIfStale();
     return this.prisma.transaction.findMany({
       where: {
         OR: [{ farmerId: userId }, { buyerId: userId }],
