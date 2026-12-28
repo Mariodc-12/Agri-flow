@@ -12,7 +12,17 @@ export class ProductService {
   ) {}
 
   // --- MARKETPLACE LOGIC ---
+  // Only KYC-verified farmers (or admins) may post listings.
+  private async assertVerified(userId: string) {
+    const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Account not found.');
+    if (!user.isAdmin && user.kycStatus !== 'VERIFIED') {
+      throw new ForbiddenException('Your account must be verified before you can post listings. Submit your ID in Profile.');
+    }
+  }
+
   async create(data: any) {
+    await this.assertVerified(data.farmerId);
     return this.prisma.product.create({
       data: {
         crop: data.crop,
@@ -37,6 +47,7 @@ export class ProductService {
   }
 
   async createEquipment(data: any) {
+    await this.assertVerified(data.ownerId);
     const name = typeof data.name === 'string' ? data.name.trim() : '';
     const type = typeof data.type === 'string' ? data.type.trim() : '';
     const location = typeof data.location === 'string' ? data.location.trim() : '';
@@ -319,13 +330,16 @@ export class ProductService {
     });
   }
 
-  async completeTransaction(transactionId: string) {
+  async completeTransaction(transactionId: string, buyerId: string) {
     const transaction = await this.prisma.transaction.findUnique({
       where: { id: transactionId },
       include: { farmer: true, product: true },
     });
 
     if (!transaction) throw new NotFoundException('Transaction not found');
+    if (transaction.buyerId !== buyerId) {
+      throw new ForbiddenException('Only the buyer can confirm delivery.');
+    }
     if (transaction.status !== 'LOCKED') {
       throw new BadRequestException('Only locked (accepted) deals can be completed.');
     }

@@ -1,0 +1,109 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
+import { PrismaService } from '../prisma/prisma.service';
+import { signToken } from './jwt.util';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const USERNAME_RE = /^[a-z0-9_.]{3,30}$/;
+const PHONE_RE = /^\+?\d{10,15}$/;
+// Used so that unknown users cost the same time as wrong passwords.
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
+
+/** Everything the app may see about a farmer — never the password hash or ID number. */
+export function toPublicFarmer(f: any) {
+  if (!f) return f;
+  const { passwordHash, kycNin, kycIdUrl, ...rest } = f;
+  return { ...rest, hasPassword: !!passwordHash, kycNinLast4: kycNin ? String(kycNin).slice(-4) : null };
+}
+
+@Injectable()
+export class AuthService {
+  constructor(private prisma: PrismaService) {}
+
+  async requireAdmin(userId: string) {
+    const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    if (!user || !user.isAdmin) throw new ForbiddenException('Admin access required.');
+    return user;
+  }
+
+  async register(body: any) {
+    const name = String(body?.name ?? '').trim();
+    const location = String(body?.location ?? '').trim();
+    const phone = String(body?.phone ?? '').replace(/\s+/g, '');
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    const username = String(body?.username ?? '').trim().toLowerCase();
+    const password = String(body?.password ?? '');
+
+    if (name.length < 2) throw new BadRequestException('Enter your full name.');
+    if (!location) throw new BadRequestException('Enter your farm location.');
+    if (!PHONE_RE.test(phone)) throw new BadRequestException('Enter a valid phone number.');
+    if (!EMAIL_RE.test(email)) throw new BadRequestException('Enter a valid email address.');
+    if (!USERNAME_RE.test(username)) {
+      throw new BadRequestException('Username must be 3-30 characters: letters, numbers, dots or underscores.');
+    }
+    if (password.length < 8) throw new BadRequestException('Password must be at least 8 characters.');
+
+    const passwordHash = await bcrypt.hash(password, 10);
+
+    // One-time upgrade for accounts created before passwords existed:
+    // a non-admin account with this phone and no password can claim it.
+    const legacy = await this.prisma.farmer.findUnique({ where: { phone } });
+    try {
+      if (legacy) {
+        if (legacy.passwordHash || legacy.isAdmin) {
+          throw new ConflictException('This phone number is already registered. Please log in.');
+        }
+        const claimed = await this.prisma.farmer.update({
+          where: { id: legacy.id },
+          data: { name, location, email, username, passwordHash },
+        });
+        return { token: signToken(claimed.id), user: toPublicFarmer(claimed) };
+      }
+      const created = await this.prisma.farmer.create({
+        data: { name, location, phone, email, username, passwordHash },
+      });
+      return { token: signToken(created.id), user: toPublicFarmer(created) };
+    } catch (e: any) {
+      if (e?.code === 'P2002') {
+        throw new ConflictException('That email, username or phone number is already in use.');
+      }
+      throw e;
+    }
+  }
+
+  async login(body: any) {
+    const identifier = String(body?.identifier ?? '').trim().toLowerCase();
+    const password = String(body?.password ?? '');
+    if (!identifier || !password) throw new BadRequestException('Enter your email or username and password.');
+
+    const user = await this.prisma.farmer.findFirst({
+      where: { OR: [{ email: identifier }, { username: identifier }] },
+    });
+    const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !user.passwordHash || !ok) {
+      throw new UnauthorizedException('Incorrect email/username or password.');
+    }
+    return { token: signToken(user.id), user: toPublicFarmer(user) };
+  }
+
+  async changePassword(userId: string, body: any) {
+    const current = String(body?.currentPassword ?? '');
+    const next = String(body?.newPassword ?? '');
+    if (next.length < 8) throw new BadRequestException('New password must be at least 8 characters.');
+    const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    if (!user?.passwordHash || !(await bcrypt.compare(current, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+    await this.prisma.farmer.update({
+      where: { id: userId },
+      data: { passwordHash: await bcrypt.hash(next, 10) },
+    });
+    return { ok: true };
+  }
+}

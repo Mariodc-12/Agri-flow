@@ -1,36 +1,75 @@
-import { Controller, Post, Patch, Body, NotFoundException, Get, Param } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { FarmerService } from './farmer.service';
+import { AuthService } from '../auth/auth.service';
+import { Public } from '../auth/public.decorator';
+import { CurrentUser } from '../auth/current-user.decorator';
 
 @Controller('farmer')
 export class FarmerController {
-  constructor(private readonly farmerService: FarmerService) {}
+  constructor(
+    private readonly farmerService: FarmerService,
+    private readonly auth: AuthService,
+  ) {}
 
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('register')
-  async register(@Body() body: { name: string; phone: string; location: string }) {
-    return this.farmerService.create(body);
+  register(@Body() body: any) {
+    return this.auth.register(body);
   }
 
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
-  async login(@Body('phone') phone: string) {
-    const farmer = await this.farmerService.findByPhone(phone);
-    if (!farmer) {
-      throw new NotFoundException('User not found');
-    }
-    return farmer;
+  login(@Body() body: any) {
+    return this.auth.login(body);
+  }
+
+  @Patch('password')
+  changePassword(@CurrentUser() userId: string, @Body() body: any) {
+    return this.auth.changePassword(userId, body);
+  }
+
+  @Post('kyc')
+  submitKyc(@CurrentUser() userId: string, @Body() body: any) {
+    return this.farmerService.submitKyc(userId, body);
+  }
+
+  // --- Admin: KYC review (routes declared before ':id' so they are not shadowed) ---
+  @Get('admin/list')
+  adminList(@CurrentUser() adminId: string, @Query('status') status?: string, @Query('q') q?: string) {
+    return this.farmerService.adminList(adminId, status, q);
+  }
+
+  @Patch('admin/:id/verify')
+  verify(@CurrentUser() adminId: string, @Param('id') id: string) {
+    return this.farmerService.verify(adminId, id);
+  }
+
+  @Patch('admin/:id/unverify')
+  unverify(@CurrentUser() adminId: string, @Param('id') id: string) {
+    return this.farmerService.unverify(adminId, id);
+  }
+
+  @Patch('admin/:id/reject')
+  reject(@CurrentUser() adminId: string, @Param('id') id: string, @Body('note') note?: string) {
+    return this.farmerService.reject(adminId, id, note);
   }
 
   @Get(':id')
-  async getProfile(@Param('id') id: string) {
+  async getProfile(@CurrentUser() userId: string, @Param('id') id: string) {
+    if (id !== userId) throw new ForbiddenException('You can only view your own profile.');
     return this.farmerService.findOne(id);
   }
 
-  // Edit profile — name and location only. Phone stays fixed since it's
-  // the login identifier.
   @Patch(':id')
   async updateProfile(
+    @CurrentUser() userId: string,
     @Param('id') id: string,
     @Body() body: { name?: string; location?: string },
   ) {
+    if (id !== userId) throw new ForbiddenException('You can only edit your own profile.');
     return this.farmerService.updateProfile(id, body);
   }
 }

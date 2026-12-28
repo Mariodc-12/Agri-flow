@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   StyleSheet,
   View,
@@ -9,7 +9,7 @@ import {
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import RegisterScreen from './screens/RegisterScreen';
+import RegisterScreen, { RegisterData } from './screens/RegisterScreen';
 import LoginScreen from './screens/LoginScreen';
 import MarketWatch from './screens/MarketWatch';
 import MachineryScreen from './screens/MachineryScreen';
@@ -20,8 +20,11 @@ import PricesScreen from './screens/PricesScreen';
 import AdminScreen from './screens/AdminScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
+import KycScreen from './screens/KycScreen';
+import AdminFarmersScreen from './screens/AdminFarmersScreen';
+import { installAuthFetch, loadToken, saveToken, clearToken, setUnauthorizedHandler } from './auth/session';
 
-type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'ADMIN' | 'EDIT_PROFILE' | 'NOTIFICATIONS';
+type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'ADMIN' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC' | 'ADMIN_FARMERS';
 type AuthView = 'REGISTER' | 'LOGIN';
 
 interface User {
@@ -29,7 +32,11 @@ interface User {
   name: string;
   location: string;
   phone: string;
+  email?: string | null;
+  username?: string | null;
   isAdmin?: boolean;
+  kycStatus?: string;
+  kycNote?: string | null;
 }
 
 const STORAGE_KEY = '@agriflow_user';
@@ -64,18 +71,34 @@ export default function App() {
   const [authView, setAuthView] = useState<AuthView>('REGISTER');
   const [currentView, setCurrentView] = useState<ViewState>('MARKET');
   const [user, setUser] = useState<User>({ id: '', name: '', location: '', phone: '' });
+  const userRef = useRef<User>(user);
+  const handleLogoutRef = useRef<() => void>(() => {});
 
-  // 1. Restore persistent user session on launch
+  // 1. Restore persistent session on launch, then refresh from the server
   useEffect(() => {
+    installAuthFetch();
+    setUnauthorizedHandler(() => {
+      handleLogoutRef.current();
+    });
     const checkLogin = async () => {
       try {
+        const token = await loadToken();
         const savedUser = await AsyncStorage.getItem(STORAGE_KEY);
-        if (savedUser) {
+        if (token && savedUser) {
           const parsedUser: User = JSON.parse(savedUser);
           if (parsedUser.id && parsedUser.phone) {
             setUser(parsedUser);
             setIsRegistered(true);
+            // Refresh KYC status / profile in the background
+            fetch(`${API_URL}/farmer/${parsedUser.id}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .then((f) => f && updateUser(pickUser(f)))
+              .catch(() => {});
           }
+        } else if (savedUser) {
+          // Old phone-only session without a token: force a fresh login.
+          await AsyncStorage.removeItem(STORAGE_KEY);
+          setAuthView('LOGIN');
         }
       } catch (e) {
         console.error('Storage error:', e);
@@ -86,113 +109,105 @@ export default function App() {
     checkLogin();
   }, []);
 
-  // 2. Registration Handler (Hits /farmer/register route)
-  const handleRegisterOrLogin = async (name: string, location: string, phone: string) => {
+  const pickUser = (d: any): Partial<User> => ({
+    id: d.id,
+    name: d.name,
+    location: d.location,
+    phone: d.phone,
+    email: d.email ?? null,
+    username: d.username ?? null,
+    isAdmin: d.isAdmin ?? false,
+    kycStatus: d.kycStatus ?? 'UNVERIFIED',
+    kycNote: d.kycNote ?? null,
+  });
+
+  const updateUser = async (fields: Partial<User>) => {
+    const next = { ...userRef.current, ...fields } as User;
+    userRef.current = next;
+    setUser(next);
+    try {
+      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {}
+  };
+
+  const errorMessage = (data: any, fallback: string) =>
+    typeof data?.message === 'string'
+      ? data.message
+      : Array.isArray(data?.message)
+        ? data.message.join(', ')
+        : fallback;
+
+  const startSession = async (data: any) => {
+    if (!data?.token || !data?.user?.id) {
+      alert('Server returned unexpected data. Please try again.');
+      return;
+    }
+    await saveToken(data.token);
+    const u = pickUser(data.user) as User;
+    userRef.current = u;
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(u));
+    setUser(u);
+    setCurrentView('MARKET');
+    setIsRegistered(true);
+  };
+
+  // 2. Registration
+  const handleRegister = async (form: RegisterData) => {
     try {
       const response = await fetch(`${API_URL}/farmer/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, location, phone }),
+        body: JSON.stringify(form),
       });
-
       const data = await response.json();
-
       if (!response.ok) {
-        const message =
-          typeof data.message === 'string'
-            ? data.message
-            : Array.isArray(data.message)
-              ? data.message.join(', ')
-              : 'Something went wrong during registration.';
-        alert(message);
+        alert(errorMessage(data, 'Something went wrong during registration.'));
         return;
       }
-
-      if (!data.id || !data.phone) {
-        alert('Server returned unexpected data structure. Please try again.');
-        return;
-      }
-
-      const userData: User = {
-        id: data.id,
-        name: data.name ?? name,
-        location: data.location ?? location,
-        phone: data.phone,
-        isAdmin: data.isAdmin ?? false,
-      };
-
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
-      setUser(userData);
-      setIsRegistered(true);
+      await startSession(data);
     } catch (error) {
       console.error('Network error during registration:', error);
-      alert('Network Error: Could not reach the server. Make sure the NestJS backend is running.');
+      alert('Network Error: Could not reach the server. It may be waking up; try again in a moment.');
     }
   };
 
-  // 3. Login Handler (Hits /farmer/login route with phone only)
-  const handleLoginOnly = async (phone: string) => {
+  // 3. Login with email/username + password
+  const handleLogin = async (identifier: string, password: string) => {
     try {
       const response = await fetch(`${API_URL}/farmer/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone }),
+        body: JSON.stringify({ identifier, password }),
       });
-
       const data = await response.json();
-
-      if (response.status === 404) {
-        alert('Account not found. Please register first.');
-        setAuthView('REGISTER');
-        return;
-      }
-
       if (!response.ok) {
-        const message =
-          typeof data.message === 'string'
-            ? data.message
-            : Array.isArray(data.message)
-              ? data.message.join(', ')
-              : 'Unable to log in.';
-        alert(message);
+        alert(errorMessage(data, 'Unable to log in.'));
         return;
       }
-
-      if (!data.id || !data.phone) {
-        alert('Server returned unexpected data structure. Please try again.');
-        return;
-      }
-
-      const userData: User = {
-        id: data.id,
-        name: data.name ?? '',
-        location: data.location ?? '',
-        phone: data.phone,
-        isAdmin: data.isAdmin ?? false,
-      };
-
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(userData));
-      setUser(userData);
-      setIsRegistered(true);
+      await startSession(data);
     } catch (error) {
       console.error('Network error during login:', error);
-      alert('Network Error: Could not reach the server. Make sure the NestJS backend is running.');
+      alert('Network Error: Could not reach the server. It may be waking up; try again in a moment.');
     }
   };
 
-  // 4. Logout Handler
+  // 4. Logout
   const handleLogout = async () => {
     try {
       await AsyncStorage.removeItem(STORAGE_KEY);
+      await clearToken();
     } catch (e) {
       console.error('Logout storage error:', e);
     } finally {
       setIsRegistered(false);
-      setUser({ id: '', name: '', location: '', phone: '' });
+      const empty = { id: '', name: '', location: '', phone: '' };
+      userRef.current = empty;
+      setUser(empty);
       setCurrentView('MARKET');
       setAuthView('LOGIN');
     }
   };
+  handleLogoutRef.current = handleLogout;
 
   if (!isReady) {
     return (
@@ -206,14 +221,14 @@ export default function App() {
     if (authView === 'LOGIN') {
       return (
         <LoginScreen
-          onLoginSuccess={handleLoginOnly}
+          onLoginSuccess={handleLogin}
           onRegisterPress={() => setAuthView('REGISTER')}
         />
       );
     }
     return (
       <RegisterScreen
-        onRegisterSuccess={handleRegisterOrLogin}
+        onRegisterSuccess={handleRegister}
         onLoginPress={() => setAuthView('LOGIN')}
       />
     );
@@ -233,6 +248,7 @@ export default function App() {
             user={user}
             onSuccess={() => setCurrentView('MARKET')}
             onCancel={() => setCurrentView('MARKET')}
+            onVerify={() => setCurrentView('KYC')}
           />
         );
       case 'PROFILE':
@@ -243,21 +259,24 @@ export default function App() {
             onOpenAdmin={() => setCurrentView('ADMIN')}
             onOpenEditProfile={() => setCurrentView('EDIT_PROFILE')}
             onOpenNotifications={() => setCurrentView('NOTIFICATIONS')}
+            onOpenKyc={() => setCurrentView('KYC')}
           />
         );
       case 'DEALS':
         return <DealsScreen user={user} />;
       case 'ADMIN':
-        return <AdminScreen user={user} onBack={() => setCurrentView('PROFILE')} />;
+        return <AdminScreen user={user} onBack={() => setCurrentView('PROFILE')} onOpenFarmers={() => setCurrentView('ADMIN_FARMERS')} />;
+      case 'ADMIN_FARMERS':
+        return <AdminFarmersScreen user={user} onBack={() => setCurrentView('ADMIN')} />;
+      case 'KYC':
+        return <KycScreen user={user} onBack={() => setCurrentView('PROFILE')} onUpdated={(f) => updateUser(f)} />;
       case 'EDIT_PROFILE':
         return (
           <EditProfileScreen
             user={user}
             onCancel={() => setCurrentView('PROFILE')}
             onSaved={async (updated) => {
-              const updatedUser = { ...user, ...updated };
-              setUser(updatedUser);
-              await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedUser));
+              await updateUser(updated);
               setCurrentView('PROFILE');
             }}
           />

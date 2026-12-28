@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  ScrollView,
   SafeAreaView,
   StatusBar,
   KeyboardAvoidingView,
@@ -26,6 +27,36 @@ export default function EditProfileScreen({ user, onSaved, onCancel }: EditProfi
   const [name, setName] = useState(user.name || '');
   const [location, setLocation] = useState(user.location || '');
   const [loading, setLoading] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [pwLoading, setPwLoading] = useState(false);
+
+  const handleChangePassword = async () => {
+    if (newPw.length < 8) {
+      showAlert('Password too short', 'Use at least 8 characters.');
+      return;
+    }
+    setPwLoading(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/farmer/password`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword: currentPw, newPassword: newPw }),
+      });
+      if (res.ok) {
+        setCurrentPw('');
+        setNewPw('');
+        showAlert('Password changed ✅', 'Use your new password next time you log in.');
+      } else {
+        const d = await res.json().catch(() => ({}));
+        showAlert('Error', typeof d.message === 'string' ? d.message : 'Could not change password.');
+      }
+    } catch {
+      showAlert('Network Error', 'Unable to connect to AgriFlow servers.');
+    } finally {
+      setPwLoading(false);
+    }
+  };
 
   const showAlert = (title: string, message: string, onOk?: () => void) => {
     if (Platform.OS === 'web') {
@@ -78,6 +109,7 @@ export default function EditProfileScreen({ user, onSaved, onCancel }: EditProfi
           <Text style={styles.subtitle}>Update your name and farm location</Text>
         </View>
 
+        <ScrollView keyboardShouldPersistTaps="handled">
         <View style={styles.form}>
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Full Name</Text>
@@ -118,7 +150,36 @@ export default function EditProfileScreen({ user, onSaved, onCancel }: EditProfi
           >
             {loading ? <ActivityIndicator color="white" /> : <Text style={styles.saveButtonText}>Save Changes</Text>}
           </TouchableOpacity>
+
+          <View style={[styles.inputGroup, { marginTop: 28 }]}>
+            <Text style={styles.label}>Change password</Text>
+            <TextInput
+              style={[styles.input, { marginBottom: 10 }]}
+              placeholder="Current password"
+              placeholderTextColor="#94A3B8"
+              secureTextEntry
+              value={currentPw}
+              onChangeText={setCurrentPw}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="New password (8+ characters)"
+              placeholderTextColor="#94A3B8"
+              secureTextEntry
+              value={newPw}
+              onChangeText={setNewPw}
+            />
+          </View>
+          <TouchableOpacity
+            style={[styles.saveButton, pwLoading && styles.saveButtonDisabled]}
+            onPress={handleChangePassword}
+            disabled={pwLoading || !currentPw || !newPw}
+            activeOpacity={0.8}
+          >
+            {pwLoading ? <ActivityIndicator color="white" /> : <Text style={styles.saveButtonText}>Update password</Text>}
+          </TouchableOpacity>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

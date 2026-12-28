@@ -24,14 +24,15 @@ declare const process: {
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
 interface ProfileProps {
-  user: { id: string; name: string; location: string; phone?: string; isAdmin?: boolean };
+  user: { id: string; name: string; location: string; phone?: string; isAdmin?: boolean; kycStatus?: string };
   onLogout: () => void;
   onOpenAdmin: () => void;
   onOpenEditProfile: () => void;
   onOpenNotifications: () => void;
+  onOpenKyc: () => void;
 }
 
-export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditProfile, onOpenNotifications }: ProfileProps) {
+export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditProfile, onOpenNotifications, onOpenKyc }: ProfileProps) {
   const [myProducts, setMyProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -225,8 +226,10 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
         <View style={styles.statDivider} />
         <View style={styles.statBox}>
           <View style={styles.verifiedBadge}>
-            <Text style={styles.verifiedIcon}>✓</Text>
-            <Text style={styles.statNumber}>Verified</Text>
+            <Text style={styles.verifiedIcon}>{user.kycStatus === 'VERIFIED' ? '✓' : user.kycStatus === 'PENDING' ? '…' : '!'}</Text>
+            <Text style={styles.statNumber}>
+              {user.kycStatus === 'VERIFIED' ? 'Verified' : user.kycStatus === 'PENDING' ? 'In review' : user.kycStatus === 'REJECTED' ? 'Rejected' : 'Unverified'}
+            </Text>
           </View>
           <Text style={styles.statLabel}>Farmer Status</Text>
         </View>
@@ -250,6 +253,14 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
       <Text style={styles.menuSectionTitle}>Account Options</Text>
       
       <View style={styles.menuGroup}>
+        {user.kycStatus !== 'VERIFIED' && !user.isAdmin && (
+          <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenKyc}>
+            <Text style={styles.menuIcon}>🪪</Text>
+            <Text style={styles.menuText}>Verify your account</Text>
+            <Text style={styles.menuChevron}>›</Text>
+          </TouchableOpacity>
+        )}
+
         <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenEditProfile}>
           <Text style={styles.menuIcon}>👤</Text>
           <Text style={styles.menuText}>Edit Profile</Text>

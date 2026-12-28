@@ -12,8 +12,17 @@ import {
   ScrollView 
 } from 'react-native';
 
+export interface RegisterData {
+  name: string;
+  location: string;
+  phone: string;
+  email: string;
+  username: string;
+  password: string;
+}
+
 interface RegisterProps {
-  onRegisterSuccess: (name: string, location: string, phone: string) => void;
+  onRegisterSuccess: (data: RegisterData) => Promise<void>;
   onLoginPress: () => void;
 }
 
@@ -21,17 +30,33 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleRegisterPress = () => {
-    if (!name || !location || !phone) {
-      alert("Please fill in all fields to join AgriFlow.");
+  const handleRegisterPress = async () => {
+    if (!name.trim() || !location.trim() || !phone.trim() || !email.trim() || !username.trim() || !password) {
+      alert('Please fill in all fields to join AgriFlow.');
+      return;
+    }
+    if (password.length < 8) {
+      alert('Your password must be at least 8 characters.');
       return;
     }
     setLoading(true);
-    // Passing data up to App.tsx
-    onRegisterSuccess(name, location, phone);
-    // Note: setLoading(false) is usually handled by the parent or a navigation change
+    try {
+      await onRegisterSuccess({
+        name: name.trim(),
+        location: location.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        username: username.trim(),
+        password,
+      });
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -82,6 +107,46 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
                 keyboardType="phone-pad"
                 value={phone} 
                 onChangeText={setPhone} 
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Email</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="you@example.com"
+                placeholderTextColor="#94A3B8"
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={email}
+                onChangeText={setEmail}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Username</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="letters, numbers, . or _"
+                placeholderTextColor="#94A3B8"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={username}
+                onChangeText={setUsername}
+              />
+            </View>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.label}>Password</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="At least 8 characters"
+                placeholderTextColor="#94A3B8"
+                secureTextEntry
+                autoCapitalize="none"
+                value={password}
+                onChangeText={setPassword}
               />
             </View>
 

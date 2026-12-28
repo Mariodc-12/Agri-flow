@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { FarmerService } from './farmer.service';
 import { FarmerController } from './farmer.controller';
-import { PrismaModule } from '../prisma/prisma.module'; // Import this
+import { NotificationModule } from '../notifications/notification.module';
+import { SmsModule } from '../notifications/sms.module';
 
 @Module({
-  imports: [PrismaModule], // Add this line
+  imports: [NotificationModule, SmsModule],
   controllers: [FarmerController],
   providers: [FarmerService],
 })

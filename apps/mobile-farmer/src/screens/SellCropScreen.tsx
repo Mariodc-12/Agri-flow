@@ -23,14 +23,15 @@ const CLOUDINARY_UPLOAD_PRESET = process.env.EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESE
 const MAX_PHOTOS = 5;
 
 interface SellProps {
-  user: { name: string; id: string; location: string }; 
+  user: { name: string; id: string; location: string; isAdmin?: boolean; kycStatus?: string };
   onSuccess: () => void;
   onCancel: () => void;
+  onVerify: () => void;
 }
 
 const UNITS = ['Bags', 'Kg', 'Tons', 'Crates', 'Baskets'];
 
-export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps) {
+export default function SellCropScreen({ user, onSuccess, onCancel, onVerify }: SellProps) {
   const [listingType, setListingType] = useState<'produce' | 'machinery'>('produce');
   const [equipmentName, setEquipmentName] = useState('');
   const [equipmentType, setEquipmentType] = useState('Tractor');
@@ -228,6 +229,33 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
       setUploadStatus('');
     }
   };
+
+  if (!user.isAdmin && user.kycStatus !== 'VERIFIED') {
+    const pending = user.kycStatus === 'PENDING';
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="#F4F7F5" />
+        <View style={{ flex: 1, justifyContent: 'center', padding: 28 }}>
+          <Text style={{ fontSize: 40, textAlign: 'center' }}>{pending ? '⏳' : '🪪'}</Text>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: '#123A2B', textAlign: 'center', marginTop: 12 }}>
+            {pending ? 'Verification in review' : 'Verify your account to sell'}
+          </Text>
+          <Text style={{ fontSize: 14, color: '#586B62', textAlign: 'center', marginTop: 8, lineHeight: 21 }}>
+            {pending
+              ? 'We are reviewing your ID. You can post listings as soon as you are approved.'
+              : 'Only verified farmers can post listings. Submit your ID and our team will review it.'}
+          </Text>
+          <TouchableOpacity
+            onPress={onVerify}
+            activeOpacity={0.85}
+            style={{ backgroundColor: '#236B4C', borderRadius: 14, padding: 16, alignItems: 'center', marginTop: 22 }}
+          >
+            <Text style={{ color: 'white', fontWeight: '800', fontSize: 16 }}>{pending ? 'View status' : 'Verify now'}</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
