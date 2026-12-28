@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+// Tractor photo: Sasu photography, Wikimedia Commons, CC BY-SA 4.0.
 import BrandLogo from '../components/BrandLogo';
 import {
   View,
@@ -117,7 +118,7 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
           </View>
           <Image
             source={{
-              uri: 'https://www.km-landtechnik.de/images/2024/Massey_Ferguson/MF_5450_2.jpg',
+              uri: 'https://commons.wikimedia.org/wiki/Special:FilePath/Farm_tractor.jpg?width=900',
             }}
             style={styles.machinePhoto}
             resizeMode="cover"
@@ -264,7 +265,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, height: 50, color: COLORS.ink, fontSize: 13, outlineStyle: 'none' } as any,
   clearText: { color: COLORS.secondary, fontSize: 23, paddingHorizontal: 5 },
   hero: { minHeight: 174, borderRadius: 14, backgroundColor: COLORS.deep, padding: 18, overflow: 'hidden', flexDirection: 'row', marginBottom: 28 },
-  heroCopy: { flex: 1, zIndex: 2, justifyContent: 'center', maxWidth: '65%' },
+  heroCopy: { flex: 1, zIndex: 2, justifyContent: 'center', maxWidth: '58%' },
   heroTitle: { color: COLORS.white, fontSize: 22, lineHeight: 26, fontWeight: '700', letterSpacing: -0.5, fontFamily: Platform.OS === 'web' ? 'Georgia' : undefined },
   heroBody: { color: '#D6E8DC', fontSize: 11, lineHeight: 16, marginTop: 8, maxWidth: 190 },
   heroTag: { alignSelf: 'flex-start', backgroundColor: '#D9EBDD', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 5, marginTop: 12 },
