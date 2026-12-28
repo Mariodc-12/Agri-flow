@@ -101,7 +101,7 @@ export class AdminService {
       } : {},
       select: {
         id: true, name: true, phone: true, email: true, username: true,
-        location: true, isAdmin: true, kycStatus: true, createdAt: true,
+        location: true, isAdmin: true, isSuspended: true, suspensionReason: true, kycStatus: true, createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
       take: 200,
