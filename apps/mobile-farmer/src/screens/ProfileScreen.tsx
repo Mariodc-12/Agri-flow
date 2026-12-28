@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
   avatarText: { 
     fontSize: 36, 
     fontWeight: '800', 
-    color: '#123A2B' 
+    color: 'white' 
   },
   userName: { 
     fontSize: 24, 
