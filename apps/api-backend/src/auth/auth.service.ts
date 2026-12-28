@@ -124,7 +124,7 @@ export class AuthService {
 
     const user = await this.prisma.farmer.findUnique({ where: { email } });
     if (user && !user.isSuspended && process.env.RESEND_API_KEY &&
-        process.env.RESEND_FROM_EMAIL && process.env.APP_WEB_URL) {
+        process.env.RESEND_FROM_EMAIL) {
       const rawToken = randomBytes(32).toString('hex');
       const tokenHash = createHash('sha256').update(rawToken).digest('hex');
       await this.prisma.passwordResetToken.create({
@@ -134,7 +134,7 @@ export class AuthService {
           expiresAt: new Date(Date.now() + 30 * 60 * 1000),
         },
       });
-      const resetUrl = new URL('/reset-password', process.env.APP_WEB_URL);
+      const resetUrl = new URL('agriflow://reset-password');
       resetUrl.searchParams.set('token', rawToken);
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -147,7 +147,7 @@ export class AuthService {
           to: [user.email],
           subject: 'Reset your AgriFlow password',
           html: '<p>We received a request to reset your AgriFlow password.</p><p><a href="' +
-            resetUrl.toString() + '">Reset password</a></p><p>This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p>',
+            resetUrl.toString() + '">Reset password in AgriFlow</a></p><p>Open this link on a phone with AgriFlow installed. This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p>',
         }),
       });
       if (!response.ok) {
