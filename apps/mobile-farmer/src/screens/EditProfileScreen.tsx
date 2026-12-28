@@ -66,7 +66,7 @@ export default function EditProfileScreen({ user, onSaved, onCancel }: EditProfi
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F4F7F5" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <View style={styles.headerContainer}>
           <TouchableOpacity onPress={onCancel} style={styles.backButton}>
@@ -125,7 +125,7 @@ export default function EditProfileScreen({ user, onSaved, onCancel }: EditProfi
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F4F7F5',
   },
   headerContainer: {
     paddingHorizontal: 24,
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 14,
-    color: '#059669',
+    color: '#236B4C',
     fontWeight: '700',
   },
   title: {
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#586B62',
     marginTop: 2,
   },
   form: {
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: 'white',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     borderRadius: 14,
     height: 50,
     paddingHorizontal: 14,
@@ -179,16 +179,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F4F7F5',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     borderRadius: 14,
     height: 50,
     paddingHorizontal: 14,
   },
   lockedInputText: {
     fontSize: 15,
-    color: '#64748B',
+    color: '#586B62',
     fontWeight: '600',
   },
   lockedTag: {
@@ -202,20 +202,20 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   saveButton: {
-    backgroundColor: '#059669',
+    backgroundColor: '#236B4C',
     height: 52,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 12,
-    shadowColor: '#059669',
+    shadowColor: '#236B4C',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 3,
   },
   saveButtonDisabled: {
-    backgroundColor: '#A7F3D0',
+    backgroundColor: '#C8DED0',
   },
   saveButtonText: {
     color: 'white',
