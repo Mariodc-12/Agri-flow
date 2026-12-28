@@ -40,8 +40,12 @@ export class AuthService {
     const email = String(body?.email ?? '').trim().toLowerCase();
     const username = String(body?.username ?? '').trim().toLowerCase();
     const password = String(body?.password ?? '');
+    const accountType = String(body?.accountType ?? 'FARMER').toUpperCase();
 
     if (name.length < 2) throw new BadRequestException('Enter your full name.');
+    if (!['BUYER', 'FARMER', 'BOTH'].includes(accountType)) {
+      throw new BadRequestException('Choose whether you are joining as a buyer, farmer or both.');
+    }
     if (!location) throw new BadRequestException('Enter your farm location.');
     if (!PHONE_RE.test(phone)) throw new BadRequestException('Enter a valid phone number.');
     if (!EMAIL_RE.test(email)) throw new BadRequestException('Enter a valid email address.');
@@ -62,12 +66,12 @@ export class AuthService {
         }
         const claimed = await this.prisma.farmer.update({
           where: { id: legacy.id },
-          data: { name, location, email, username, passwordHash },
+          data: { name, location, email, username, passwordHash, accountType },
         });
         return { token: signToken(claimed.id), user: toPublicFarmer(claimed) };
       }
       const created = await this.prisma.farmer.create({
-        data: { name, location, phone, email, username, passwordHash },
+        data: { name, location, phone, email, username, passwordHash, accountType },
       });
       return { token: signToken(created.id), user: toPublicFarmer(created) };
     } catch (e: any) {
