@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,10 @@ import {
   SafeAreaView,
   StatusBar,
   Platform,
+  Image,
+  ActivityIndicator,
+  Linking,
+  Alert,
 } from 'react-native';
 
 interface MachineryScreenProps {
@@ -26,7 +30,39 @@ const EQUIPMENT_TYPES = [
 
 export default function MachineryScreen({ user }: MachineryScreenProps) {
   const [query, setQuery] = useState('');
+  const [equipment, setEquipment] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [selectedType, setSelectedType] = useState('All');
+
+  useEffect(() => {
+    let active = true;
+    const loadEquipment = async () => {
+      try {
+        const response = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/equipment`);
+        if (!response.ok) throw new Error('Could not load equipment listings');
+        const data = await response.json();
+        if (active) setEquipment(Array.isArray(data) ? data : []);
+      } catch (error) {
+        console.error('Equipment fetch error:', error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadEquipment();
+    return () => { active = false; };
+  }, []);
+
+  const visibleEquipment = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    return equipment.filter((item) => {
+      const matchesType = selectedType === 'All' || String(item.type || '').toLowerCase() === selectedType.toLowerCase();
+      const matchesQuery = !normalized ||
+        String(item.name || '').toLowerCase().includes(normalized) ||
+        String(item.type || '').toLowerCase().includes(normalized) ||
+        String(item.location || '').toLowerCase().includes(normalized);
+      return matchesType && matchesQuery;
+    });
+  }, [equipment, query, selectedType]);
 
   const visibleTypes = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -136,32 +172,72 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
 
         <View style={styles.listingHeader}>
           <Text style={styles.sectionTitle}>Available for rent</Text>
-          <Text style={styles.comingSoon}>Listings opening soon</Text>
+          <Text style={styles.comingSoon}>{loading ? 'Loading' : visibleEquipment.length + ' listings'}</Text>
         </View>
 
-        <View style={styles.emptyState}>
-          <View style={styles.emptyIcon}>
-            <Text style={styles.emptyIconText}>AF</Text>
+        {loading ? (
+          <View style={styles.emptyState}>
+            <ActivityIndicator color={COLORS.green} />
+            <Text style={styles.emptyBody}>Loading equipment near you…</Text>
           </View>
-          <Text style={styles.emptyTitle}>
-            {visibleTypes.length === 0 && query.trim()
-              ? 'No equipment type matches'
-              : 'Machinery rentals are coming to AgriFlow'}
-          </Text>
-          <Text style={styles.emptyBody}>
-            {visibleTypes.length === 0 && query.trim()
-              ? 'Try searching for tractors, trucks, harvesters or another equipment type.'
-              : 'We are preparing the equipment rental marketplace. Soon, you will be able to compare equipment, check rental rates and contact owners.'}
-          </Text>
-          {(query.length > 0 || selectedType !== 'All') && (
-            <TouchableOpacity
-              style={styles.resetButton}
-              onPress={() => { setQuery(''); setSelectedType('All'); }}
-            >
-              <Text style={styles.resetButtonText}>Clear search and filters</Text>
-            </TouchableOpacity>
-          )}
-        </View>
+        ) : visibleEquipment.length > 0 ? (
+          visibleEquipment.map((item) => (
+            <View key={item.id} style={styles.equipmentCard}>
+              {Array.isArray(item.images) && item.images[0] ? (
+                <Image source={{ uri: item.images[0] }} style={styles.equipmentImage} resizeMode="cover" />
+              ) : (
+                <View style={styles.equipmentImageFallback}><Text style={styles.equipmentImageMark}>AF</Text></View>
+              )}
+              <View style={styles.equipmentBody}>
+                <View style={styles.equipmentTop}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.equipmentName}>{item.name}</Text>
+                    <Text style={styles.equipmentMeta}>{item.type} in {item.location}</Text>
+                  </View>
+                  <Text style={styles.equipmentPrice}>₦{Number(item.rentalRate).toLocaleString('en-NG')}<Text style={styles.equipmentUnit}>/{item.rateUnit}</Text></Text>
+                </View>
+                {item.description ? <Text style={styles.equipmentDescription}>{item.description}</Text> : null}
+                <View style={styles.equipmentFooter}>
+                  <Text style={styles.ownerName}>Owner: {item.owner?.name || 'AgriFlow member'}</Text>
+                  <TouchableOpacity
+                    style={styles.contactOwnerButton}
+                    onPress={() => {
+                      if (!item.owner?.phone) {
+                        Alert.alert('Contact unavailable', 'The equipment owner has not added a phone number.');
+                        return;
+                      }
+                      Linking.openURL('tel:' + item.owner.phone).catch(() => Alert.alert('Unable to call', 'Please try again.'));
+                    }}
+                  >
+                    <Text style={styles.contactOwnerText}>Contact owner</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          ))
+        ) : (
+          <View style={styles.emptyState}>
+            <View style={styles.emptyIcon}>
+              <Text style={styles.emptyIconText}>AF</Text>
+            </View>
+            <Text style={styles.emptyTitle}>
+              {query.trim() || selectedType !== 'All' ? 'No matching equipment' : 'No machinery listed yet'}
+            </Text>
+            <Text style={styles.emptyBody}>
+              {query.trim() || selectedType !== 'All'
+                ? 'Try another search or equipment type.'
+                : 'When equipment owners publish tractors, trucks and other machinery, their listings will appear here.'}
+            </Text>
+            {(query.length > 0 || selectedType !== 'All') && (
+              <TouchableOpacity
+                style={styles.resetButton}
+                onPress={() => { setQuery(''); setSelectedType('All'); }}
+              >
+                <Text style={styles.resetButtonText}>Clear search and filters</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
 
         <View style={styles.ownerNote}>
           <Text style={styles.ownerTitle}>Have equipment sitting idle?</Text>
@@ -239,6 +315,21 @@ const styles = StyleSheet.create({
   emptyBody: { color: COLORS.secondary, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 7, maxWidth: 290 },
   resetButton: { marginTop: 15, paddingVertical: 9, paddingHorizontal: 13, backgroundColor: COLORS.deep, borderRadius: 7 },
   resetButtonText: { color: COLORS.white, fontSize: 11, fontWeight: '700' },
+  equipmentCard: { backgroundColor: COLORS.white, borderRadius: 13, borderWidth: 1, borderColor: COLORS.line, overflow: 'hidden', marginBottom: 13 },
+  equipmentImage: { width: '100%', height: 150, backgroundColor: COLORS.pale },
+  equipmentImageFallback: { height: 110, backgroundColor: '#E7F0E9', alignItems: 'center', justifyContent: 'center' },
+  equipmentImageMark: { color: COLORS.deep, fontSize: 18, fontWeight: '800' },
+  equipmentBody: { padding: 14 },
+  equipmentTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  equipmentName: { color: COLORS.ink, fontSize: 17, fontWeight: '700' },
+  equipmentMeta: { color: COLORS.secondary, fontSize: 11, marginTop: 4 },
+  equipmentPrice: { color: COLORS.deep, fontSize: 15, fontWeight: '800', textAlign: 'right' },
+  equipmentUnit: { color: COLORS.secondary, fontSize: 10, fontWeight: '500' },
+  equipmentDescription: { color: COLORS.secondary, fontSize: 12, lineHeight: 18, marginTop: 11 },
+  equipmentFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14 },
+  ownerName: { color: COLORS.secondary, fontSize: 11, flex: 1 },
+  contactOwnerButton: { backgroundColor: COLORS.deep, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 7 },
+  contactOwnerText: { color: COLORS.white, fontSize: 11, fontWeight: '700' },
   ownerNote: { marginTop: 17, padding: 16, backgroundColor: '#E8F0EA', borderRadius: 11 },
   ownerTitle: { color: COLORS.deep, fontSize: 14, fontWeight: '700' },
   ownerBody: { color: COLORS.secondary, fontSize: 11, lineHeight: 17, marginTop: 5 },
