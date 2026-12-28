@@ -103,14 +103,26 @@ export class FarmerService {
       throw new ForbiddenException('You cannot change your own verification.');
     }
     const verified = status === 'VERIFIED';
-    const updated = await this.prisma.farmer.update({
-      where: { id: farmerId },
-      data: {
-        kycStatus: status,
-        kycNote: note?.trim() || null,
-        verifiedAt: verified ? new Date() : null,
-        verifiedBy: verified ? adminId : null,
-      },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.farmer.update({
+        where: { id: farmerId },
+        data: {
+          kycStatus: status,
+          kycNote: note?.trim() || null,
+          verifiedAt: verified ? new Date() : null,
+          verifiedBy: verified ? adminId : null,
+        },
+      });
+      await tx.adminAuditLog.create({
+        data: {
+          adminId,
+          action: 'KYC_' + status,
+          entity: 'Farmer',
+          entityId: farmerId,
+          metadata: { note: note?.trim() || null },
+        },
+      });
+      return changed;
     });
 
     const messages: Record<string, [string, string]> = {
