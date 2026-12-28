@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import {
   View,
   Text,
@@ -69,6 +70,7 @@ export default function EditProfileScreen({ user, onSaved, onCancel }: EditProfi
       <StatusBar barStyle="dark-content" backgroundColor="#F4F7F5" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
         <View style={styles.headerContainer}>
+        <BrandLogo />
           <TouchableOpacity onPress={onCancel} style={styles.backButton}>
             <Text style={styles.backButtonText}>← Back</Text>
           </TouchableOpacity>
