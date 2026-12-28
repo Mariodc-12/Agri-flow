@@ -118,7 +118,7 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
           </View>
           <Image
             source={{
-              uri: 'https://commons.wikimedia.org/wiki/Special:FilePath/Farm_tractor.jpg?width=900',
+              uri: 'https://upload.wikimedia.org/wikipedia/commons/4/4b/Farm_tractor.jpg',
             }}
             style={styles.machinePhoto}
             resizeMode="cover"
