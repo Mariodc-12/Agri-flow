@@ -318,6 +318,29 @@ export class ProductService {
     return rejected;
   }
 
+
+  async cancelUnpaidOffer(transactionId: string, userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const deal = await tx.transaction.findUnique({ where: { id: transactionId } });
+      if (!deal) throw new NotFoundException('Offer not found.');
+      if (deal.buyerId !== userId && deal.farmerId !== userId) {
+        throw new ForbiddenException('You are not a participant in this offer.');
+      }
+      if (deal.status !== 'AWAITING_PAYMENT' || deal.paymentStatus !== 'UNPAID') {
+        throw new BadRequestException('Only accepted offers awaiting payment can be cancelled.');
+      }
+      const cancelled = await tx.transaction.update({
+        where: { id: transactionId },
+        data: { status: 'CANCELLED' },
+      });
+      await tx.product.updateMany({
+        where: { id: deal.productId, status: 'RESERVED_AWAITING_PAYMENT' },
+        data: { status: 'AVAILABLE' },
+      });
+      return cancelled;
+    });
+  }
+
   async getDeals(userId: string) {
     return this.prisma.transaction.findMany({
       where: {
