@@ -144,10 +144,10 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
       return { bg: '#FEF2F2', text: '#EF4444' };
     }
     if (s === 'removed') {
-      return { bg: '#F1F5F9', text: '#64748B' };
+      return { bg: '#F4F7F5', text: '#586B62' };
     }
     if (s === 'pending' || s === 'locked' || s === 'pending_delivery') {
-      return { bg: '#FEF3C7', text: '#D97706' };
+      return { bg: '#E5EEF6', text: '#315F91' };
     }
     return { bg: '#DCFCE7', text: '#15803D' };
   };
@@ -165,7 +165,7 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
           <View style={styles.inventoryMain}>
             <Text style={styles.inventoryName}>{item.crop}</Text>
             <Text style={styles.inventoryDetails}>
-              {item.quantity} {item.unit} <Text style={styles.dot}>•</Text> <Text style={styles.priceText}>₦{item.price?.toLocaleString()}</Text>
+              {item.quantity} {item.unit} — <Text style={styles.priceText}>₦{item.price?.toLocaleString()}</Text>
             </Text>
           </View>
           <View style={[styles.statusBadge, { backgroundColor: statusTheme.bg }]}>
@@ -275,11 +275,11 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#064E3B" />
+      <StatusBar barStyle="dark-content" backgroundColor="#EAF4EE" />
       
       {loading ? (
         <View style={styles.centerLoading}>
-          <ActivityIndicator size="large" color="#059669" />
+          <ActivityIndicator size="large" color="#236B4C" />
           <Text style={styles.loadingText}>Loading profile & listings...</Text>
         </View>
       ) : (
@@ -295,7 +295,7 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
             <RefreshControl 
               refreshing={refreshing} 
               onRefresh={onRefresh} 
-              tintColor="#059669" 
+              tintColor="#236B4C" 
             />
           }
           ListEmptyComponent={
@@ -314,7 +314,7 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
 const styles = StyleSheet.create({
   container: { 
     flex: 1, 
-    backgroundColor: '#F8FAFC' 
+    backgroundColor: '#F4F7F5' 
   },
   centerLoading: {
     flex: 1,
@@ -323,12 +323,12 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: 12,
-    color: '#64748B',
+    color: '#586B62',
     fontSize: 14,
     fontWeight: '500'
   },
   header: {
-    backgroundColor: '#064E3B',
+    backgroundColor: '#EAF4EE',
     paddingTop: Platform.OS === 'android' ? 40 : 20,
     paddingBottom: 50,
     alignItems: 'center',
@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    backgroundColor: '#059669',
+    backgroundColor: '#236B4C',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 12,
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
   avatarText: { 
     fontSize: 36, 
     fontWeight: '800', 
-    color: 'white' 
+    color: '#123A2B' 
   },
   userName: { 
     fontSize: 24, 
@@ -358,14 +358,14 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5 
   },
   locationChip: {
-    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+    backgroundColor: '#DCEDE3',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
     marginTop: 6
   },
   userLocation: { 
-    color: '#E2E8F0', 
+    color: '#DCE5DF', 
     fontSize: 13, 
     fontWeight: '500' 
   },
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.06,
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
   statDivider: { 
     width: 1, 
     height: '70%', 
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#DCE5DF',
     alignSelf: 'center' 
   },
   statNumber: { 
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
   },
   statLabel: { 
     fontSize: 12, 
-    color: '#64748B', 
+    color: '#586B62', 
     fontWeight: '500',
     marginTop: 2 
   },
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
     gap: 4
   },
   verifiedIcon: {
-    color: '#059669',
+    color: '#236B4C',
     fontWeight: '900',
     fontSize: 14
   },
@@ -433,17 +433,17 @@ const styles = StyleSheet.create({
   },
   sectionSubtitle: {
     fontSize: 12,
-    color: '#64748B',
+    color: '#586B62',
     marginTop: 2
   },
   refreshButton: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F4F7F5',
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8
   },
   refreshText: { 
-    color: '#059669', 
+    color: '#236B4C', 
     fontSize: 12,
     fontWeight: '700' 
   },
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     marginBottom: 10, 
     borderWidth: 1, 
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 10,
     marginRight: 12,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F4F7F5',
   },
   inventoryMain: {
     flex: 1,
@@ -487,14 +487,14 @@ const styles = StyleSheet.create({
   },
   inventoryDetails: { 
     fontSize: 13, 
-    color: '#64748B', 
+    color: '#586B62', 
     marginTop: 4 
   },
   dot: {
     color: '#CBD5E1'
   },
   priceText: {
-    color: '#059669',
+    color: '#236B4C',
     fontWeight: '700'
   },
   statusBadge: { 
@@ -514,16 +514,16 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F4F7F5',
   },
   soldButton: {
     flex: 1,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: '#EAF4EE',
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: '#C8DED0',
   },
   soldButtonText: {
     color: '#15803D',
@@ -552,7 +552,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 20,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     borderStyle: 'dashed'
   },
   emptyIcon: {
@@ -586,7 +586,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     overflow: 'hidden',
     marginBottom: 20
   },
@@ -595,7 +595,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9'
+    borderBottomColor: '#F4F7F5'
   },
   menuIcon: {
     fontSize: 16,
