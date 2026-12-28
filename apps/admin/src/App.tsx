@@ -132,7 +132,7 @@ function App() {
         setOverview(data); setLastUpdated(new Date());
       } else {
         const endpoint: Record<Exclude<Page, 'overview'>, string> = {
-          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions',
+          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions', verification: 'verifications',
         };
         const data = await request('/admin/' + endpoint[target] + (search ? '?q=' + encodeURIComponent(search) : ''));
         setRows(data); setLastUpdated(new Date());
@@ -195,7 +195,7 @@ function App() {
 
       <div className="page-wrap">
         <div className="page-heading">
-          <div><p className="page-kicker">PLATFORM CONTROL</p><h1>{page === 'overview' ? 'Good morning' : title}<span>{page === 'overview' ? ', ' + (admin.name?.split(' ')[0] || 'Admin') + '.' : ''}</span></h1><p className="page-description">{page === 'overview' ? 'Here is what is happening across AgriFlow today.' : page === 'users' ? 'Review registered farmers and administrators.' : page === 'listings' ? 'Monitor every produce listing on the marketplace.' : page === 'machinery' ? 'Keep track of equipment owners and rental availability.' : 'Follow offers, escrow activity and completed deals.'}</p></div>
+          <div><p className="page-kicker">PLATFORM CONTROL</p><h1>{page === 'overview' ? 'Good morning' : title}<span>{page === 'overview' ? ', ' + (admin.name?.split(' ')[0] || 'Admin') + '.' : ''}</span></h1><p className="page-description">{page === 'overview' ? 'Here is what is happening across AgriFlow today.' : page === 'users' ? 'Review registered farmers and administrators.' : page === 'listings' ? 'Monitor every produce listing on the marketplace.' : page === 'machinery' ? 'Keep track of equipment owners and rental availability.' : page === 'verification' ? 'Review identity documents submitted by farmers.' : 'Follow offers, escrow activity and completed deals.'}</p></div>
           <div className="heading-tools"><span className="updated-label">{lastUpdated ? 'Updated ' + lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Live overview'}</span><button className="secondary-btn" onClick={() => loadPage(page, query)}><RefreshCw size={15} /> Refresh</button></div>
         </div>
 
