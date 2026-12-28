@@ -221,8 +221,8 @@ export class AdminService {
     const signature = createHash('sha1')
       .update(assetPath + apiSecret)
       .digest('base64')
-      .replace(/\\+/g, '-')
-      .replace(/\\//g, '_')
+      .split('+').join('-')
+      .split('/').join('_')
       .replace(/=+$/g, '')
       .slice(0, 8);
     const deliveryUrl = `https://res.cloudinary.com/${cloudName}/image/authenticated/s--${signature}--/${assetPath}`;
