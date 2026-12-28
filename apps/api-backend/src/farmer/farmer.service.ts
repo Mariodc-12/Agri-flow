@@ -141,6 +141,9 @@ export class FarmerService {
     await this.auth.requireAdmin(adminId);
     const farmer = await this.prisma.farmer.findUnique({ where: { id: farmerId } });
     if (!farmer) throw new NotFoundException('Farmer not found');
+    if (status === 'VERIFIED' && !farmer.kycIdPublicId) {
+      throw new BadRequestException('An authenticated identity document must be available before verification.');
+    }
     if (farmer.id === adminId && status !== 'VERIFIED') {
       throw new ForbiddenException('You cannot change your own verification.');
     }
