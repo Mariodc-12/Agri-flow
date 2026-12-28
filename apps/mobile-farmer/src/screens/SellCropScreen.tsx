@@ -305,7 +305,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>Equipment name</Text>
                   <View style={styles.inputWrapper}>
-                    <TextInput style={styles.input} placeholder="e.g. Massey Ferguson 290" placeholderTextColor="#7A8B83" value={equipmentName} onChangeText={setEquipmentName} />
+                    <TextInput style={styles.input} placeholder="e.g. Massey Ferguson 290" placeholderTextColor="#586B62" value={equipmentName} onChangeText={setEquipmentName} />
                   </View>
                 </View>
                 <View style={styles.inputGroup}>
@@ -321,14 +321,14 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>Description and rental terms</Text>
                   <View style={styles.inputWrapper}>
-                    <TextInput style={[styles.input, { minHeight: 92, textAlignVertical: 'top', paddingTop: 13 }]} placeholder="Describe condition, capacity, operator availability and delivery terms." placeholderTextColor="#7A8B83" value={equipmentDescription} onChangeText={setEquipmentDescription} multiline />
+                    <TextInput style={[styles.input, { minHeight: 92, textAlignVertical: 'top', paddingTop: 13 }]} placeholder="Describe condition, capacity, operator availability and delivery terms." placeholderTextColor="#586B62" value={equipmentDescription} onChangeText={setEquipmentDescription} multiline />
                   </View>
                 </View>
                 <View style={styles.inputGroup}>
                   <Text style={styles.label}>Rental price (₦)</Text>
                   <View style={styles.inputWrapper}>
                     <Text style={styles.inputIcon}>₦</Text>
-                    <TextInput style={styles.input} placeholder="e.g. 45000" placeholderTextColor="#7A8B83" keyboardType="numeric" value={rentalRate} onChangeText={setRentalRate} />
+                    <TextInput style={styles.input} placeholder="e.g. 45000" placeholderTextColor="#586B62" keyboardType="numeric" value={rentalRate} onChangeText={setRentalRate} />
                   </View>
                 </View>
                 <View style={styles.inputGroup}>
@@ -355,7 +355,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
                 <TextInput 
                   style={styles.input} 
                   placeholder="e.g. White Maize, Yellow Cassava" 
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#586B62"
                   value={crop} 
                   onChangeText={setCrop}
                   onFocus={() => setFocusedInput('crop')}
@@ -401,7 +401,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
                 <TextInput 
                   style={styles.input} 
                   placeholder="e.g. 50" 
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#586B62"
                   keyboardType="numeric" 
                   value={quantity} 
                   onChangeText={setQuantity}
@@ -422,7 +422,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
                 <TextInput 
                   style={styles.input} 
                   placeholder="e.g. 25000" 
-                  placeholderTextColor="#94A3B8"
+                  placeholderTextColor="#586B62"
                   keyboardType="numeric" 
                   value={price} 
                   onChangeText={setPrice}
@@ -604,7 +604,7 @@ const styles = StyleSheet.create({
   },
   photoHint: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: '#586B62',
     marginTop: 6,
   },
   inputWrapper: {
@@ -661,7 +661,7 @@ const styles = StyleSheet.create({
     color: 'white'
   },
   summaryCard: {
-    backgroundColor: '#ECFDF5',
+    backgroundColor: '#EAF4EE',
     padding: 16,
     borderRadius: 14,
     borderWidth: 1,
@@ -672,14 +672,14 @@ const styles = StyleSheet.create({
   summaryTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#047857',
+    color: '#236B4C',
     letterSpacing: 0.5,
     marginBottom: 2
   },
   summaryValue: {
     fontSize: 22,
     fontWeight: '800',
-    color: '#065F46'
+    color: '#123A2B'
   },
   button: { 
     backgroundColor: '#236B4C', 
@@ -717,7 +717,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10
   },
   cancelText: { 
-    color: '#94A3B8', 
+    color: '#586B62', 
     fontWeight: '600',
     fontSize: 14
   }
