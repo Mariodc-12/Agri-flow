@@ -92,6 +92,21 @@ export class AuthService {
     return { token: signToken(user.id), user: toPublicFarmer(user) };
   }
 
+  async loginAdmin(body: any) {
+    const identifier = String(body?.identifier ?? '').trim().toLowerCase();
+    const password = String(body?.password ?? '');
+    if (!identifier || !password) throw new BadRequestException('Enter your admin email or username and password.');
+
+    const user = await this.prisma.farmer.findFirst({
+      where: { OR: [{ email: identifier }, { username: identifier }] },
+    });
+    const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+    if (!user || !user.passwordHash || !ok || !user.isAdmin) {
+      throw new UnauthorizedException('Invalid administrator credentials.');
+    }
+    return { token: signToken(user.id), user: toPublicFarmer(user) };
+  }
+
   async changePassword(userId: string, body: any) {
     const current = String(body?.currentPassword ?? '');
     const next = String(body?.newPassword ?? '');
