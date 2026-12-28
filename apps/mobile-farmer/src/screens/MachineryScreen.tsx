@@ -29,19 +29,19 @@ const EQUIPMENT_TYPES = [
   },
   {
     id: 'Trucks', title: 'Trucks', detail: 'Move harvests and supplies', mark: 'TK',
-    image: 'https://images.unsplash.com/photo-1519003722824-194d4455a60c?auto=format&fit=crop&w=240&q=80',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Truck_loaded_with_bagged_farm_produce.jpg',
   },
   {
     id: 'Harvesters', title: 'Harvesters', detail: 'Make harvesting more efficient', mark: 'HV',
-    image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=240&q=80',
+    image: 'https://images.unsplash.com/photo-1720787648001-c3854da7f08b?auto=format&fit=crop&w=240&q=80',
   },
   {
     id: 'Tillers', title: 'Tillers', detail: 'Prepare smaller plots', mark: 'TL',
-    image: 'https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=240&q=80',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/b/b2/TractorWithMountedRototiller.JPG',
   },
   {
     id: 'Other', title: 'Other equipment', detail: 'Pumps, planters and more', mark: '+',
-    image: 'https://images.unsplash.com/photo-1586771107445-d3ca888129ce?auto=format&fit=crop&w=240&q=80',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/1/1b/Water_pumping_machine.jpg',
   },
 ];
 
