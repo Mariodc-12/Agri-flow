@@ -72,8 +72,14 @@ export class FarmerService {
     });
     if (!response.ok) throw new BadRequestException('Upload not found. Please upload your ID again.');
     const asset: any = await response.json();
-    if (asset.type !== 'authenticated' || asset.resource_type !== 'image' || !asset.bytes) {
-      throw new BadRequestException('The ID must be uploaded as a private authenticated image.');
+    if (
+      asset.type !== 'authenticated' ||
+      asset.resource_type !== 'image' ||
+      !asset.bytes ||
+      Number(asset.bytes) > 10 * 1024 * 1024 ||
+      !/^(jpg|jpeg|png|webp)$/i.test(String(asset.format || ''))
+    ) {
+      throw new BadRequestException('Upload a JPG, PNG or WebP ID image no larger than 10 MB using private authenticated delivery.');
     }
   }
 
@@ -141,8 +147,11 @@ export class FarmerService {
     await this.auth.requireAdmin(adminId);
     const farmer = await this.prisma.farmer.findUnique({ where: { id: farmerId } });
     if (!farmer) throw new NotFoundException('Farmer not found');
-    if (status === 'VERIFIED' && !farmer.kycIdPublicId) {
-      throw new BadRequestException('An authenticated identity document must be available before verification.');
+    if (status === 'VERIFIED') {
+      if (!farmer.kycIdPublicId) {
+        throw new BadRequestException('An authenticated identity document must be available before verification.');
+      }
+      await this.assertAuthenticatedKycAsset(farmerId, farmer.kycIdPublicId);
     }
     if (farmer.id === adminId && status !== 'VERIFIED') {
       throw new ForbiddenException('You cannot change your own verification.');
