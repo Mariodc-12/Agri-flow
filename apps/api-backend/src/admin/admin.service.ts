@@ -157,7 +157,7 @@ export class AdminService {
       },
       select: {
         id: true, name: true, phone: true, email: true, location: true,
-        kycStatus: true, kycIdType: true, kycNin: true, kycIdUrl: true,
+        kycStatus: true, kycIdType: true, kycNin: true,
         kycSubmittedAt: true,
       },
       orderBy: { kycSubmittedAt: 'asc' },
