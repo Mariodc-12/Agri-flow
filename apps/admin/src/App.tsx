@@ -169,9 +169,28 @@ function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to remove listing.'); }
   };
 
+  const viewDocument = async (id: string) => {
+    // Open the tab synchronously so popup blockers allow it, then load the image with the admin token.
+    const win = window.open('', '_blank');
+    try {
+      const response = await fetch(API + '/admin/verifications/' + id + '/document', { headers: { Authorization: 'Bearer ' + token } });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || 'Unable to load the ID photo.');
+      }
+      const url = URL.createObjectURL(await response.blob());
+      if (win) win.location.href = url; else window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+    } catch (err) {
+      win?.close();
+      setError(err instanceof Error ? err.message : 'Unable to load the ID photo.');
+    }
+  };
+
   const reviewVerification = async (id: string, action: 'verify' | 'reject') => {
-    const note = action === 'reject' ? window.prompt('Reason for rejecting this verification (optional):') : '';
+    const note = action === 'reject' ? window.prompt('Reason for rejecting (shown to the farmer):') : '';
     if (note === null) return;
+    if (action === 'reject' && !note.trim()) { setError('A reason is required to reject a verification.'); return; }
     try {
       await request('/farmer/admin/' + id + '/' + action, token, {
         method: 'PATCH',
@@ -221,7 +240,7 @@ function App() {
 
         {error && <div className="error-banner"><span>{error}</span><button onClick={() => loadPage(page, query)}>Try again</button></div>}
         {page === 'overview' && <OverviewPage data={overview} loading={loading} onNavigate={setPage} />}
-        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} onUserAction={manageUser} onRemoveListing={removeListing} />}
+        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} onViewDocument={viewDocument} onUserAction={manageUser} onRemoveListing={removeListing} />}
         <footer className="page-footer"><span>AgriFlow administration</span><span>Operations console <b>•</b> {new Date().getFullYear()}</span></footer>
       </div>
     </main>
@@ -267,7 +286,7 @@ function Status({ value }: { value?: string }) {
   return <span className={'status status-' + state.replace(/\s/g, '-')}>{state}</span>;
 }
 
-function DataPage({ page, rows, query, setQuery, loading, onReview, onUserAction, onRemoveListing }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean; onReview: (id: string, action: 'verify' | 'reject') => void; onUserAction: (id: string, action: 'suspend' | 'reinstate') => void; onRemoveListing: (id: string) => void }) {
+function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocument, onUserAction, onRemoveListing }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean; onReview: (id: string, action: 'verify' | 'reject') => void; onViewDocument: (id: string) => void; onUserAction: (id: string, action: 'suspend' | 'reinstate') => void; onRemoveListing: (id: string) => void }) {
   const config: Record<Exclude<Page, 'overview'>, { search: string; columns: { label: string; render: (r: Row) => ReactNode }[] }> = {
     users: { search: 'Search by name, phone, email or location', columns: [
       { label: 'Account', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email || r.username || r.phone}</small></span></div> },
@@ -290,10 +309,10 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onUserAction
     ] },
     verification: { search: 'Search by farmer name, phone or email', columns: [
       { label: 'Farmer', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.phone}</small></span></div> },
-      { label: 'Document', render: r => <div><span className="document-link">Document access restricted</span><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
+      { label: 'Document', render: r => <div><button className="document-link" onClick={() => onViewDocument(r.id)}>View ID photo</button><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
       { label: 'Location', render: r => r.location || '—' },
       { label: 'Submitted', render: r => date(r.kycSubmittedAt) },
-      { label: 'Review', render: () => <span className="cell-sub">Review paused until secure ID access is available</span> },
+      { label: 'Review', render: r => <div className="row-actions"><button className="approve-btn" onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
     ] },
     audit: { search: 'Search is not available for audit history', columns: [
       { label: 'Action', render: r => <b>{String(r.action || '').replace(/_/g, ' ')}</b> },

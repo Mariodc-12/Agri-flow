@@ -1,20 +1,14 @@
-import { Test, TestingModule } from '@nestjs/testing';
 import { FarmerController } from './farmer.controller';
-import { FarmerService } from './farmer.service';
+import { ForbiddenException } from '@nestjs/common';
 
 describe('FarmerController', () => {
-  let controller: FarmerController;
+  const controller = new FarmerController({ findOne: jest.fn() } as any, {} as any);
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [FarmerController],
-      providers: [FarmerService],
-    }).compile();
-
-    controller = module.get<FarmerController>(FarmerController);
+  it('only lets users read their own profile', async () => {
+    await expect(controller.getProfile('me', 'someone-else')).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  it('only lets users edit their own profile', async () => {
+    await expect(controller.updateProfile('me', 'someone-else', { name: 'x' })).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

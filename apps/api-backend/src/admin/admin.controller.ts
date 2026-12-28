@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -44,6 +44,18 @@ export class AdminController {
     return this.admin.verifications(adminId, q);
   }
 
+
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('verifications/:id/document')
+  async verificationDocument(
+    @CurrentUser() adminId: string,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: any,
+  ) {
+    const { buffer, contentType } = await this.admin.verificationDocument(adminId, id);
+    res.set({ 'Content-Type': contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    return new StreamableFile(buffer);
+  }
 
   @Patch('users/:id/suspend')
   suspendUser(@CurrentUser() adminId: string, @Param('id') id: string, @Body('reason') reason?: string) {
