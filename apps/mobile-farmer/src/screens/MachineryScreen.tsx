@@ -23,11 +23,26 @@ interface MachineryScreenProps {
 
 const EQUIPMENT_TYPES = [
   { id: 'All', title: 'All equipment', detail: 'Browse every rental type', mark: 'ALL' },
-  { id: 'Tractors', title: 'Tractors', detail: 'Land preparation and towing', mark: 'TR' },
-  { id: 'Trucks', title: 'Trucks', detail: 'Move harvests and supplies', mark: 'TK' },
-  { id: 'Harvesters', title: 'Harvesters', detail: 'Make harvesting more efficient', mark: 'HV' },
-  { id: 'Tillers', title: 'Tillers', detail: 'Prepare smaller plots', mark: 'TL' },
-  { id: 'Other', title: 'Other equipment', detail: 'Pumps, planters and more', mark: '+' },
+  {
+    id: 'Tractors', title: 'Tractors', detail: 'Land preparation and towing', mark: 'TR',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/4/4b/Farm_tractor.jpg',
+  },
+  {
+    id: 'Trucks', title: 'Trucks', detail: 'Move harvests and supplies', mark: 'TK',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/4/4e/Truck_loaded_with_bagged_farm_produce.jpg',
+  },
+  {
+    id: 'Harvesters', title: 'Harvesters', detail: 'Make harvesting more efficient', mark: 'HV',
+    image: 'https://images.unsplash.com/photo-1720787648001-c3854da7f08b?auto=format&fit=crop&w=240&q=80',
+  },
+  {
+    id: 'Tillers', title: 'Tillers', detail: 'Prepare smaller plots', mark: 'TL',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/b/b2/TractorWithMountedRototiller.JPG',
+  },
+  {
+    id: 'Other', title: 'Other equipment', detail: 'Pumps, planters and more', mark: '+',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/1/1b/Water_pumping_machine.jpg',
+  },
 ];
 
 export default function MachineryScreen({ user }: MachineryScreenProps) {
@@ -143,11 +158,16 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <View style={[styles.typeMark, active && styles.typeMarkActive]}>
-                  <Text style={[styles.typeMarkText, active && styles.typeMarkTextActive]}>{item.mark}</Text>
+                <Image
+                  source={{ uri: item.image }}
+                  style={styles.typePhoto}
+                  resizeMode="cover"
+                  accessibilityLabel={item.title + ' equipment'}
+                />
+                <View style={styles.typeCopy}>
+                  <Text style={styles.typeTitle}>{item.title}</Text>
+                  <Text style={styles.typeDetail}>{item.detail}</Text>
                 </View>
-                <Text style={styles.typeTitle}>{item.title}</Text>
-                <Text style={styles.typeDetail}>{item.detail}</Text>
               </TouchableOpacity>
             );
           })}
@@ -282,12 +302,10 @@ const styles = StyleSheet.create({
   sectionTitle: { color: COLORS.ink, fontSize: 19, fontWeight: '700', letterSpacing: -0.45, fontFamily: Platform.OS === 'web' ? 'Georgia' : undefined },
   sectionNote: { color: COLORS.muted, fontSize: 11, marginTop: 4 },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 27 },
-  typeCard: { width: '48%', flexGrow: 1, minHeight: 112, padding: 12, borderRadius: 11, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line },
+  typeCard: { width: '48%', flexGrow: 1, minHeight: 104, padding: 10, borderRadius: 11, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, flexDirection: 'row', alignItems: 'center', gap: 10 },
   typeCardActive: { borderColor: COLORS.green, backgroundColor: '#EEF5F0' },
-  typeMark: { width: 32, height: 32, borderRadius: 9, backgroundColor: COLORS.pale, alignItems: 'center', justifyContent: 'center', marginBottom: 9 },
-  typeMarkActive: { backgroundColor: COLORS.deep },
-  typeMarkText: { color: COLORS.deep, fontSize: 10, fontWeight: '800' },
-  typeMarkTextActive: { color: COLORS.white },
+  typePhoto: { width: 62, height: 62, borderRadius: 9, backgroundColor: COLORS.pale },
+  typeCopy: { flex: 1, minWidth: 0 },
   typeTitle: { color: COLORS.ink, fontSize: 13, fontWeight: '700' },
   typeDetail: { color: COLORS.secondary, fontSize: 10, lineHeight: 15, marginTop: 3 },
   listingHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 },

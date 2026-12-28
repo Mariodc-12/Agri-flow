@@ -15,3 +15,21 @@ The marketplace and machinery screens use real photographic assets rather than C
 - **Tractor:** Sasu photography, [Farm tractor](https://commons.wikimedia.org/wiki/File:Farm_tractor.jpg), licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 Wikimedia photographs are used with their stated licenses. The other category photographs are remotely hosted by their respective source websites; confirm the source's reuse permission before treating those assets as permanently cleared for commercial use.
+
+## Machinery category thumbnails
+
+- **Tractors:** “Farm tractor”, Sasu photography, Wikimedia Commons, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Farm_tractor.jpg
+- **Trucks:** “Truck loaded with bagged farm produce”, Ei'eke, Wikimedia Commons, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Truck_loaded_with_bagged_farm_produce.jpg
+- **Harvesters:** Unsplash photograph, available under the Unsplash License: https://unsplash.com/photos/a-combine-of-grain-being-harvested-in-a-field-ukLkuSiDe3E
+- **Tillers:** “TractorWithMountedRototiller.JPG”, KVDP, dedicated to the public domain: https://commons.wikimedia.org/wiki/File:TractorWithMountedRototiller.JPG
+- **Other equipment / irrigation pumps:** “Water pumping machine.jpg”, Anniwinner, Wikimedia Commons, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Water_pumping_machine.jpg
+
+The two CC BY-SA 4.0 images are displayed unmodified. Their attribution and share-alike terms apply to reuse.
+
+## Marketplace hero carousel
+
+The three background photographs are served from Unsplash and are used under the Unsplash License:
+
+- Slide 1 — agricultural fields: https://images.unsplash.com/photo-1500382017468-9049fed747ef
+- Slide 2 — farm produce: https://images.unsplash.com/photo-1499529112087-3cb3b73cec95
+- Slide 3 — fresh produce market: https://images.unsplash.com/photo-1542838132-92c53300491e

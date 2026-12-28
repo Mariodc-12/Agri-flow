@@ -15,6 +15,7 @@ import {
   StatusBar,
   Platform,
   Image,
+  ImageBackground,
 } from 'react-native';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -44,6 +45,30 @@ const CATEGORIES = [
   {
     id: 'Tubers',
     image: 'https://upload.wikimedia.org/wikipedia/commons/e/e5/Fresh_yams_piled_at_market_stall.jpg',
+  },
+];
+
+const MARKETPLACE_SLIDES = [
+  {
+    eyebrow: 'FROM FARM TO TABLE',
+    title: 'Fresh from the farm.\nStraight to your table.',
+    description: 'Discover seasonal produce and buy directly from growers across Nigeria.',
+    image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1400&q=85',
+    accessibilityLabel: 'Lush green agricultural fields',
+  },
+  {
+    eyebrow: 'GROWN WITH CARE',
+    title: 'Good food starts\nwith good growers.',
+    description: 'Meet the people behind your food and support the farms that feed us.',
+    image: 'https://images.unsplash.com/photo-1499529112087-3cb3b73cec95?auto=format&fit=crop&w=1400&q=85',
+    accessibilityLabel: 'Freshly harvested farm produce',
+  },
+  {
+    eyebrow: 'PROUDLY NIGERIAN',
+    title: 'From Nigerian farms\nto your home.',
+    description: 'Find fresh fruits, vegetables, grains and tubers from growers near you.',
+    image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1400&q=85',
+    accessibilityLabel: 'Colourful fresh produce at a market',
   },
 ];
 
@@ -79,6 +104,14 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveSlide((current) => (current + 1) % MARKETPLACE_SLIDES.length);
+    }, 5500);
+    return () => clearInterval(timer);
+  }, []);
 
   const fetchMarketData = async () => {
     try {
@@ -291,11 +324,33 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
               </TouchableOpacity>
             </View>
 
-            <View style={styles.headingBlock}>
-              <Text style={styles.heading}>Find fresh produce.</Text>
-              <Text style={styles.subheading}>Buy directly from growers across Nigeria.</Text>
-              <View style={styles.harvestStroke} />
-            </View>
+            <ImageBackground
+              source={{ uri: MARKETPLACE_SLIDES[activeSlide].image }}
+              style={styles.heroCarousel}
+              imageStyle={styles.heroCarouselImage}
+              resizeMode="cover"
+              accessibilityLabel={MARKETPLACE_SLIDES[activeSlide].accessibilityLabel}
+            >
+              <View style={styles.heroCarouselShade}>
+                <View>
+                  <Text style={styles.heroEyebrow}>{MARKETPLACE_SLIDES[activeSlide].eyebrow}</Text>
+                  <Text style={styles.heroCarouselTitle}>{MARKETPLACE_SLIDES[activeSlide].title}</Text>
+                  <Text style={styles.heroCarouselDescription}>{MARKETPLACE_SLIDES[activeSlide].description}</Text>
+                </View>
+                <View style={styles.heroSlideIndicators}>
+                  {MARKETPLACE_SLIDES.map((slide, index) => (
+                    <TouchableOpacity
+                      key={slide.eyebrow}
+                      style={[styles.heroSlideDot, activeSlide === index && styles.heroSlideDotActive]}
+                      onPress={() => setActiveSlide(index)}
+                      accessibilityRole="button"
+                      accessibilityLabel={'Show slide ' + (index + 1)}
+                      accessibilityState={{ selected: activeSlide === index }}
+                    />
+                  ))}
+                </View>
+              </View>
+            </ImageBackground>
 
             <View style={styles.searchContainer}>
               <Text style={styles.searchIcon}>⌕</Text>
@@ -465,31 +520,60 @@ const styles = StyleSheet.create({
     color: '#BFE0CB',
     fontSize: 14,
   },
-  headingBlock: {
-    marginBottom: 22,
-    position: 'relative',
+  heroCarousel: {
+    height: 214,
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginBottom: 20,
+    backgroundColor: COLORS.greenDark,
   },
-  heading: {
-    color: COLORS.ink,
-    fontSize: 31,
-    lineHeight: 38,
-    letterSpacing: -1.2,
-    fontWeight: '700',
+  heroCarouselImage: {
+    borderRadius: 16,
+  },
+  heroCarouselShade: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: 19,
+    paddingVertical: 18,
+    backgroundColor: 'rgba(8, 31, 20, 0.56)',
+  },
+  heroEyebrow: {
+    color: '#D9EBDD',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+    marginBottom: 9,
+  },
+  heroCarouselTitle: {
+    color: '#FFFFFF',
+    fontSize: 25,
+    lineHeight: 29,
+    letterSpacing: -0.7,
+    fontWeight: '800',
+    maxWidth: 290,
     fontFamily: Platform.OS === 'web' ? 'Georgia' : undefined,
   },
-  subheading: {
-    color: COLORS.secondary,
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: 5,
+  heroCarouselDescription: {
+    color: '#F0F6F1',
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: 8,
+    maxWidth: 285,
   },
-  harvestStroke: {
-    width: 54,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: COLORS.green,
-    marginTop: 13,
-    transform: [{ rotate: '-3deg' }],
+  heroSlideIndicators: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  heroSlideDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 5,
+    backgroundColor: 'rgba(255,255,255,0.55)',
+  },
+  heroSlideDotActive: {
+    width: 22,
+    backgroundColor: '#FFFFFF',
   },
   searchContainer: {
     minHeight: 52,
