@@ -50,9 +50,9 @@ export class FarmerService {
     if (!cloudName || !apiKey || !apiSecret) throw new ServiceUnavailableException('Secure ID uploads are not configured yet.');
     const timestamp = Math.floor(Date.now() / 1000);
     const publicId = `kyc/${userId}/${randomUUID()}`;
-    const signedParams = `public_id=${publicId}&timestamp=${timestamp}&type=authenticated`;
+    const signedParams = `overwrite=false&public_id=${publicId}&timestamp=${timestamp}&type=authenticated`;
     const signature = createHash('sha1').update(signedParams + apiSecret).digest('hex');
-    return { cloudName, apiKey, timestamp, publicId, type: 'authenticated', signature };
+    return { cloudName, apiKey, timestamp, publicId, type: 'authenticated', overwrite: false, signature };
   }
 
   private async assertAuthenticatedKycAsset(userId: string, publicId: string) {
