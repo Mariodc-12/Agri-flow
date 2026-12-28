@@ -17,14 +17,12 @@ import SellCropScreen from './screens/SellCropScreen';
 import ProfileScreen from './screens/ProfileScreen';
 import DealsScreen from './screens/DealsScreen';
 import PricesScreen from './screens/PricesScreen';
-import AdminScreen from './screens/AdminScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 import KycScreen from './screens/KycScreen';
-import AdminFarmersScreen from './screens/AdminFarmersScreen';
 import { installAuthFetch, loadToken, saveToken, clearToken, setUnauthorizedHandler } from './auth/session';
 
-type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'ADMIN' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC' | 'ADMIN_FARMERS';
+type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC';
 type AuthView = 'REGISTER' | 'LOGIN';
 
 interface User {
@@ -256,7 +254,6 @@ export default function App() {
           <ProfileScreen
             user={user}
             onLogout={handleLogout}
-            onOpenAdmin={() => setCurrentView('ADMIN')}
             onOpenEditProfile={() => setCurrentView('EDIT_PROFILE')}
             onOpenNotifications={() => setCurrentView('NOTIFICATIONS')}
             onOpenKyc={() => setCurrentView('KYC')}
@@ -264,10 +261,6 @@ export default function App() {
         );
       case 'DEALS':
         return <DealsScreen user={user} />;
-      case 'ADMIN':
-        return <AdminScreen user={user} onBack={() => setCurrentView('PROFILE')} onOpenFarmers={() => setCurrentView('ADMIN_FARMERS')} />;
-      case 'ADMIN_FARMERS':
-        return <AdminFarmersScreen user={user} onBack={() => setCurrentView('ADMIN')} />;
       case 'KYC':
         return <KycScreen user={user} onBack={() => setCurrentView('PROFILE')} onUpdated={(f) => updateUser(f)} />;
       case 'EDIT_PROFILE':
