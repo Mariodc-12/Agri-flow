@@ -1,6 +1,6 @@
 type KycUploadTicket = {
   cloudName: string; apiKey: string; timestamp: number; publicId: string;
-  type: 'authenticated'; signature: string;
+  type: 'authenticated'; overwrite: false; signature: string;
 };
 
 /** Uploads a KYC image using a server signature and authenticated delivery type. */
@@ -15,6 +15,7 @@ export async function uploadImage(uri: string, ticket: KycUploadTicket): Promise
   form.append('timestamp', String(ticket.timestamp));
   form.append('public_id', ticket.publicId);
   form.append('type', ticket.type);
+  form.append('overwrite', 'false');
   form.append('signature', ticket.signature);
   const response = await fetch(endpoint, { method: 'POST', body: form });
   const result = await response.json();
