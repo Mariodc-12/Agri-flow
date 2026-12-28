@@ -23,7 +23,7 @@ declare const process: {
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
-const TABS = ['All Deals', 'Pending Offers', 'In Escrow', 'Completed'];
+const TABS = ['All Deals', 'Pending Offers', 'Awaiting Payment', 'Completed'];
 
 export default function DealsScreen({ user }: { user: any }) {
   const [deals, setDeals] = useState<any[]>([]);
@@ -53,8 +53,8 @@ export default function DealsScreen({ user }: { user: any }) {
   const applyFilter = (data: any[], tab: string) => {
     if (tab === 'Pending Offers') {
       setFilteredDeals(data.filter((item) => item.status === 'PENDING'));
-    } else if (tab === 'In Escrow') {
-      setFilteredDeals(data.filter((item) => item.status === 'LOCKED'));
+    } else if (tab === 'Awaiting Payment') {
+      setFilteredDeals(data.filter((item) => item.status === 'AWAITING_PAYMENT' || item.status === 'LOCKED'));
     } else if (tab === 'Completed') {
       setFilteredDeals(data.filter((item) => item.status === 'COMPLETED'));
     } else {
@@ -83,7 +83,7 @@ export default function DealsScreen({ user }: { user: any }) {
           method: 'PATCH'
         });
         if (response.ok) {
-          showAlert("Success! ✅", "Transaction completed and escrow funds released to the seller.");
+          showAlert("Success! ✅", "Delivery confirmed for this paid transaction.");
           fetchDeals();
         } else {
           const errorData = await response.json();
@@ -111,6 +111,24 @@ export default function DealsScreen({ user }: { user: any }) {
     }
   };
 
+  const handleCancelUnpaid = async (transactionId: string) => {
+    const message = 'Cancel this accepted offer? The unpaid reservation will be released and the listing can receive new offers.';
+    const proceed = () => {
+      fetch(API_BASE_URL + '/products/transactions/' + transactionId + '/cancel-unpaid', { method: 'PATCH' })
+        .then(async response => {
+          const body = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(body.message || 'Unable to cancel reservation.');
+          showAlert('Reservation cancelled', 'The listing is available for new offers again.');
+          fetchDeals();
+        })
+        .catch(error => showAlert('Action failed', error instanceof Error ? error.message : 'Unable to cancel reservation.'));
+    };
+    if (Platform.OS === 'web') { if (window.confirm(message)) proceed(); }
+    else Alert.alert('Cancel reservation?', message, [
+      { text: 'Keep offer', style: 'cancel' },
+      { text: 'Cancel reservation', style: 'destructive', onPress: proceed },
+    ]);
+  };
   const handleAcceptOffer = async (transactionId: string) => {
     const doAccept = async () => {
       try {
@@ -120,7 +138,7 @@ export default function DealsScreen({ user }: { user: any }) {
           body: JSON.stringify({ farmerId: user.id }),
         });
         if (response.ok) {
-          showAlert("Offer Accepted ✅", "Funds are now locked in escrow. Contact the buyer to arrange delivery.");
+          showAlert("Offer Accepted", "The offer is reserved while awaiting payment. AgriFlow payments are not enabled yet; do not send money outside the app.");
           fetchDeals();
         } else {
           const errorData = await response.json();
@@ -133,13 +151,13 @@ export default function DealsScreen({ user }: { user: any }) {
 
     if (Platform.OS === 'web') {
       const confirmed = window.confirm(
-        "Accept This Offer? Accepting will lock this deal in escrow and automatically decline any other pending offers on this listing."
+        "Accept This Offer? The listing will be reserved while payment is pending, and other pending offers will be declined. Payment is not enabled yet."
       );
       if (confirmed) doAccept();
     } else {
       Alert.alert(
         "Accept This Offer?",
-        "Accepting will lock this deal in escrow and automatically decline any other pending offers on this listing.",
+        "The listing will be reserved while payment is pending, and other pending offers will be declined. Payment is not enabled yet.",
         [
           { text: "Cancel", style: "cancel" },
           { text: "Accept Offer", onPress: doAccept }
@@ -189,8 +207,12 @@ export default function DealsScreen({ user }: { user: any }) {
     switch (status) {
       case 'PENDING':
         return { bg: '#DBEAFE', text: '#1D4ED8', label: '🕒 Offer Pending' };
+      case 'AWAITING_PAYMENT':
+        return { bg: '#FEF3C7', text: '#92400E', label: 'Awaiting Payment' };
       case 'LOCKED':
-        return { bg: '#E5EEF6', text: '#315F91', label: '🔒 Funds Escrowed' };
+        return { bg: '#E5EEF6', text: '#315F91', label: 'Payment Confirmed' };
+      case 'CANCELLED':
+        return { bg: '#F1F5F9', text: '#475569', label: 'Cancelled' };
       case 'COMPLETED':
         return { bg: '#DCFCE7', text: '#15803D', label: '✅ Completed' };
       case 'REJECTED':
@@ -294,6 +316,12 @@ export default function DealsScreen({ user }: { user: any }) {
           )}
 
           {/* Buyer: confirm delivery once locked */}
+          {(isBuyer || isFarmer) && item.status === 'AWAITING_PAYMENT' && (
+            <TouchableOpacity style={styles.rejectBtn} onPress={() => handleCancelUnpaid(item.id)} activeOpacity={0.8}>
+              <Text style={styles.rejectBtnText}>Cancel reservation</Text>
+            </TouchableOpacity>
+          )}
+
           {isBuyer && item.status === 'LOCKED' && (
             <TouchableOpacity 
               style={styles.completeBtn}
@@ -318,7 +346,7 @@ export default function DealsScreen({ user }: { user: any }) {
         <View style={styles.headingRow}>
           <View style={styles.headingCopy}>
             <Text style={styles.title}>Your Deals 🤝</Text>
-            <Text style={styles.subtitle}>Track offers, escrow and purchase history</Text>
+            <Text style={styles.subtitle}>Track offers, payment status and purchase history</Text>
           </View>
           <View style={styles.dealBadge}>
             <Text style={styles.dealBadgeText}>{filteredDeals.length}</Text>
@@ -378,7 +406,7 @@ export default function DealsScreen({ user }: { user: any }) {
               <Text style={styles.emptyTitle}>No Deals Found</Text>
               <Text style={styles.emptySubtext}>
                 {activeTab === 'All Deals' 
-                  ? "You have no offers, escrow, or past transaction records yet."
+                  ? "You have no offers or past transaction records yet."
                   : `There are currently no deals categorized under "${activeTab}".`}
               </Text>
             </View>
