@@ -183,6 +183,29 @@ function App() {
     }
   };
 
+  const viewKycDocument = async (id: string) => {
+    const preview = window.open('about:blank', '_blank');
+    if (!preview) {
+      setError('Allow pop-ups to view the private identity document.');
+      return;
+    }
+    try {
+      const response = await fetch(API + '/admin/verifications/' + encodeURIComponent(id) + '/document', {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || 'Unable to load the identity document.');
+      }
+      const imageUrl = URL.createObjectURL(await response.blob());
+      preview.location.href = imageUrl;
+      window.setTimeout(() => URL.revokeObjectURL(imageUrl), 60_000);
+    } catch (err) {
+      preview.close();
+      setError(err instanceof Error ? err.message : 'Unable to load the identity document.');
+    }
+  };
+
   const title = nav.find(n => n.id === page)?.label || 'Overview';
   const filteredRows = useMemo(() => rows, [rows]);
 
@@ -215,13 +238,13 @@ function App() {
 
       <div className="page-wrap">
         <div className="page-heading">
-          <div><h1>{page === 'overview' ? 'Good morning' : title}<span>{page === 'overview' ? ', ' + (admin.name?.split(' ')[0] || 'Admin') + '.' : ''}</span></h1><p className="page-description">{page === 'overview' ? 'Here is what is happening across AgriFlow today.' : page === 'users' ? 'Review registered farmers and administrators.' : page === 'listings' ? 'Monitor every produce listing on the marketplace.' : page === 'machinery' ? 'Keep track of equipment owners and rental availability.' : page === 'verification' ? 'Review identity documents submitted by farmers. Document links remain disabled until secure delivery is configured.' : page === 'audit' ? 'Review administrator actions and account changes.' : 'Follow offers, payment status and completed deals.'}</p></div>
+          <div><h1>{page === 'overview' ? 'Good morning' : title}<span>{page === 'overview' ? ', ' + (admin.name?.split(' ')[0] || 'Admin') + '.' : ''}</span></h1><p className="page-description">{page === 'overview' ? 'Here is what is happening across AgriFlow today.' : page === 'users' ? 'Review registered marketplace accounts and administrators.' : page === 'listings' ? 'Monitor every produce listing on the marketplace.' : page === 'machinery' ? 'Keep track of equipment owners and rental availability.' : page === 'verification' ? 'Review identity documents through authenticated, administrator-only delivery.' : page === 'audit' ? 'Review administrator actions and account changes.' : 'Follow offers, payment status and completed deals.'}</p></div>
           <div className="heading-tools"><span className="updated-label">{lastUpdated ? 'Updated ' + lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Live overview'}</span><button className="secondary-btn" onClick={() => loadPage(page, query)}><RefreshCw size={15} /> Refresh</button></div>
         </div>
 
         {error && <div className="error-banner"><span>{error}</span><button onClick={() => loadPage(page, query)}>Try again</button></div>}
         {page === 'overview' && <OverviewPage data={overview} loading={loading} onNavigate={setPage} />}
-        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} onUserAction={manageUser} onRemoveListing={removeListing} />}
+        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} onViewDocument={viewKycDocument} onUserAction={manageUser} onRemoveListing={removeListing} />}
         <footer className="page-footer"><span>AgriFlow administration</span><span>Operations console <b>•</b> {new Date().getFullYear()}</span></footer>
       </div>
     </main>
@@ -267,7 +290,7 @@ function Status({ value }: { value?: string }) {
   return <span className={'status status-' + state.replace(/\s/g, '-')}>{state}</span>;
 }
 
-function DataPage({ page, rows, query, setQuery, loading, onReview, onUserAction, onRemoveListing }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean; onReview: (id: string, action: 'verify' | 'reject') => void; onUserAction: (id: string, action: 'suspend' | 'reinstate') => void; onRemoveListing: (id: string) => void }) {
+function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocument, onUserAction, onRemoveListing }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean; onReview: (id: string, action: 'verify' | 'reject') => void; onViewDocument: (id: string) => void; onUserAction: (id: string, action: 'suspend' | 'reinstate') => void; onRemoveListing: (id: string) => void }) {
   const config: Record<Exclude<Page, 'overview'>, { search: string; columns: { label: string; render: (r: Row) => ReactNode }[] }> = {
     users: { search: 'Search by name, phone, email or location', columns: [
       { label: 'Account', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email || r.username || r.phone}</small></span></div> },
@@ -290,10 +313,10 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onUserAction
     ] },
     verification: { search: 'Search by farmer name, phone or email', columns: [
       { label: 'Farmer', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.phone}</small></span></div> },
-      { label: 'Document', render: r => <div><span className="document-link">Document access restricted</span><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
+      { label: 'Document', render: r => <div><button className="text-btn" disabled={!r.documentAvailable} onClick={() => onViewDocument(r.id)}>{r.documentAvailable ? 'View secure ID' : 'No document'}</button><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
       { label: 'Location', render: r => r.location || '—' },
       { label: 'Submitted', render: r => date(r.kycSubmittedAt) },
-      { label: 'Review', render: () => <span className="cell-sub">Review paused until secure ID access is available</span> },
+      { label: 'Review', render: r => <div className="action-group"><button className="approve-btn" onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
     ] },
     audit: { search: 'Search is not available for audit history', columns: [
       { label: 'Action', render: r => <b>{String(r.action || '').replace(/_/g, ' ')}</b> },
