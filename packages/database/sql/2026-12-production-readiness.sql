@@ -1,4 +1,4 @@
--- Additive update for the production-readiness release. Applied by the Render build (scripts/apply-db-update.js). Safe to run again.
+-- Additive update for the production-readiness release. Applied to production on 2026-12-28. Safe to run again.
 BEGIN;
 
 ALTER TABLE "Transaction"

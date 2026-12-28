@@ -9,7 +9,7 @@
   "scripts": {
     "dev:api": "nest start api-backend --watch",
     "dev:mobile": "npx expo start -w apps/mobile-farmer",
-    "build:api": "node scripts/apply-db-update.js && nest build api-backend",
+    "build:api": "nest build api-backend",
     "install:all": "npm install",
     "clean": "rd /s /q dist node_modules && npm install",
     "dev:admin": "npm run dev --workspace=agriflow-admin",
