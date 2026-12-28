@@ -293,7 +293,7 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onUserAction
       { label: 'Document', render: r => <div><span className="document-link">Document access restricted</span><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
       { label: 'Location', render: r => r.location || '—' },
       { label: 'Submitted', render: r => date(r.kycSubmittedAt) },
-      { label: 'Review', render: r => <div className="row-actions"><button className="approve-btn" onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
+      { label: 'Review', render: () => <span className="cell-sub">Review paused until secure ID access is available</span> },
     ] },
     audit: { search: 'Search is not available for audit history', columns: [
       { label: 'Action', render: r => <b>{String(r.action || '').replace(/_/g, ' ')}</b> },
