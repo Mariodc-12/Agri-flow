@@ -43,7 +43,7 @@ export class AdminService {
       this.prisma.transaction.count({ where: { status: 'LOCKED' } }),
       this.prisma.transaction.count({ where: { status: 'COMPLETED' } }),
       this.prisma.transaction.aggregate({ _sum: { totalAmount: true } }),
-      this.prisma.transaction.aggregate({ where: { status: 'COMPLETED' }, _sum: { serviceFee: true } }),
+      this.prisma.transaction.aggregate({ where: { status: 'COMPLETED', paymentStatus: 'PAID' }, _sum: { serviceFee: true } }),
       this.prisma.transaction.findMany({
         take: 6,
         orderBy: { createdAt: 'desc' },
