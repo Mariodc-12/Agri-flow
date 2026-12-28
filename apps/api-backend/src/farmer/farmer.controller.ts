@@ -45,6 +45,7 @@ export class FarmerController {
     return this.auth.changePassword(userId, body);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('kyc/upload-ticket')
   createKycUploadTicket(@CurrentUser() userId: string) {
     return this.farmerService.createKycUploadTicket(userId);
