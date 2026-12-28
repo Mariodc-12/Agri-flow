@@ -71,7 +71,8 @@ model Farmer {
   kycStatus    String        @default("UNVERIFIED")
   kycIdType    String?
   kycNin       String?
-  kycIdUrl     String?
+  kycIdUrl     String? // Legacy public URL; retained only for migration of existing records.
+  kycIdPublicId String?
   kycNote      String?
   kycSubmittedAt DateTime?
   verifiedAt   DateTime?
