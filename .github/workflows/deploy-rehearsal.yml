@@ -23,6 +23,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Turn on SSL, as Neon has
+        run: |
+          docker exec -u postgres ${{ job.services.postgres.id }} bash -c 'cd "$PGDATA" && openssl req -new -x509 -days 1 -nodes -subj /CN=localhost -keyout server.key -out server.crt && chmod 600 server.key && psql -c "ALTER SYSTEM SET ssl = on" -c "SELECT pg_reload_conf()"'
       - run: npm install --include=dev
       - name: Create the database as production has it today
         run: |
