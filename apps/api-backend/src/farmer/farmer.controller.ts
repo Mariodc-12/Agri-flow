@@ -26,6 +26,20 @@ export class FarmerController {
     return this.auth.login(body);
   }
 
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('password/forgot')
+  requestPasswordReset(@Body() body: any) {
+    return this.auth.requestPasswordReset(body);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('password/reset')
+  resetPassword(@Body() body: any) {
+    return this.auth.resetPassword(body);
+  }
+
   @Patch('password')
   changePassword(@CurrentUser() userId: string, @Body() body: any) {
     return this.auth.changePassword(userId, body);
