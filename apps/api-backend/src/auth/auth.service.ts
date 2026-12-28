@@ -19,7 +19,7 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 /** Everything the app may see about a farmer — never the password hash or ID number. */
 export function toPublicFarmer(f: any) {
   if (!f) return f;
-  const { passwordHash, kycNin, kycIdUrl, ...rest } = f;
+  const { passwordHash, kycNin, kycIdUrl, kycIdPublicId, ...rest } = f;
   return { ...rest, hasPassword: !!passwordHash, kycNinLast4: kycNin ? String(kycNin).slice(-4) : null };
 }
 
