@@ -230,7 +230,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F4F7F5" />
       <KeyboardAvoidingView 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
         style={{ flex: 1 }}
@@ -473,7 +473,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel }: SellProps)
 const styles = StyleSheet.create({
   container: { 
     flex: 1, 
-    backgroundColor: '#F8FAFC' 
+    backgroundColor: '#F4F7F5' 
   },
   scrollContent: {
     padding: 24,
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#DCE5DF',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5 
   },
   subtitle: { 
-    color: '#64748B', 
+    color: '#586B62', 
     fontSize: 14,
     marginTop: 4,
     lineHeight: 20
@@ -511,17 +511,17 @@ const styles = StyleSheet.create({
   locationBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F4F7F5',
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 12,
     marginBottom: 24,
     borderWidth: 1,
-    borderColor: '#E2E8F0'
+    borderColor: '#DCE5DF'
   },
   locationBannerText: {
     fontSize: 13,
-    color: '#64748B'
+    color: '#586B62'
   },
   locationBannerValue: {
     fontSize: 13,
@@ -560,7 +560,7 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 14,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#DCE5DF',
   },
   photoRemoveButton: {
     position: 'absolute',
@@ -589,7 +589,7 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F4F7F5',
   },
   addPhotoIcon: {
     fontSize: 22,
@@ -598,7 +598,7 @@ const styles = StyleSheet.create({
   addPhotoText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#586B62',
   },
   photoHint: {
     fontSize: 11,
@@ -610,7 +610,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: 'white', 
     borderWidth: 1, 
-    borderColor: '#E2E8F0', 
+    borderColor: '#DCE5DF', 
     borderRadius: 14, 
     paddingHorizontal: 14,
     shadowColor: '#0F172A',
@@ -620,13 +620,13 @@ const styles = StyleSheet.create({
     elevation: 1
   },
   inputWrapperFocused: {
-    borderColor: '#059669',
+    borderColor: '#236B4C',
     borderWidth: 1.5
   },
   inputIcon: {
     fontSize: 16,
     marginRight: 10,
-    color: '#64748B'
+    color: '#586B62'
   },
   input: { 
     flex: 1,
@@ -644,16 +644,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'white',
     borderWidth: 1,
-    borderColor: '#E2E8F0'
+    borderColor: '#DCE5DF'
   },
   unitChipActive: {
-    backgroundColor: '#059669',
-    borderColor: '#059669'
+    backgroundColor: '#236B4C',
+    borderColor: '#236B4C'
   },
   unitChipText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#64748B'
+    color: '#586B62'
   },
   unitChipTextActive: {
     color: 'white'
@@ -663,7 +663,7 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: '#C8DED0',
     marginBottom: 24,
     alignItems: 'center'
   },
@@ -680,19 +680,19 @@ const styles = StyleSheet.create({
     color: '#065F46'
   },
   button: { 
-    backgroundColor: '#059669', 
+    backgroundColor: '#236B4C', 
     height: 52, 
     borderRadius: 14, 
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#059669',
+    shadowColor: '#236B4C',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.2,
     shadowRadius: 8,
     elevation: 3
   },
   buttonDisabled: {
-    backgroundColor: '#A7F3D0'
+    backgroundColor: '#C8DED0'
   },
   buttonText: { 
     color: 'white', 
