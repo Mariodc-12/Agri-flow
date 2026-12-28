@@ -43,7 +43,7 @@ const CATEGORIES = [
   },
   {
     id: 'Tubers',
-    image: 'https://static.wixstatic.com/media/cefb0a_231ab418d0b94eef9a80b6a887cc5b2d.jpg',
+    image: 'https://commons.wikimedia.org/wiki/Special:FilePath/Yam_Tubers_at_bakin_dogo%27s_market_01.jpg?width=500',
   },
 ];
 
