@@ -1,0 +1,27 @@
+name: Production readiness checks
+
+on:
+  push:
+    branches: [main, production-readiness]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Generate Prisma client
+        run: npm run prisma:generate --workspace=@agriflow/database
+      - name: Build API
+        run: npm run build --workspace=api-backend
+      - name: Test API
+        run: npm test --workspace=api-backend -- --passWithNoTests
+      - name: Build admin portal
+        run: npm run build --workspace=agriflow-admin
