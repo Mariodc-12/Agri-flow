@@ -26,13 +26,12 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 interface ProfileProps {
   user: { id: string; name: string; location: string; phone?: string; isAdmin?: boolean; kycStatus?: string };
   onLogout: () => void;
-  onOpenAdmin: () => void;
   onOpenEditProfile: () => void;
   onOpenNotifications: () => void;
   onOpenKyc: () => void;
 }
 
-export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditProfile, onOpenNotifications, onOpenKyc }: ProfileProps) {
+export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpenNotifications, onOpenKyc }: ProfileProps) {
   const [myProducts, setMyProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -273,13 +272,7 @@ export default function ProfileScreen({ user, onLogout, onOpenAdmin, onOpenEditP
           <Text style={styles.menuChevron}>›</Text>
         </TouchableOpacity>
 
-        {user.isAdmin && (
-          <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenAdmin}>
-            <Text style={styles.menuIcon}>🛠️</Text>
-            <Text style={styles.menuText}>Admin Dashboard</Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </TouchableOpacity>
-        )}
+
       </View>
 
       <TouchableOpacity style={styles.logoutButton} onPress={onLogout} activeOpacity={0.8}>
