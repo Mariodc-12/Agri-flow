@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import {
   View,
   Text,
@@ -79,6 +80,7 @@ export default function NotificationsScreen({ user, onBack }: NotificationsScree
       <StatusBar barStyle="dark-content" backgroundColor="#F4F7F5" />
 
       <View style={styles.headerContainer}>
+        <BrandLogo />
         <TouchableOpacity onPress={onBack} style={styles.backButton}>
           <Text style={styles.backButtonText}>← Back</Text>
         </TouchableOpacity>
