@@ -316,7 +316,7 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Document', render: r => <div><button className="text-btn" disabled={!r.documentAvailable} onClick={() => onViewDocument(r.id)}>{r.documentAvailable ? 'View secure ID' : 'No document'}</button><small className="cell-sub">{r.kycIdType || 'ID document'}{r.kycNinLast4 ? ' ending ' + r.kycNinLast4 : ''}</small></div> },
       { label: 'Location', render: r => r.location || '—' },
       { label: 'Submitted', render: r => date(r.kycSubmittedAt) },
-      { label: 'Review', render: r => <div style={{ display: "flex", gap: 6 }}><button className="approve-btn" onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
+      { label: 'Review', render: r => <div style={{ display: "flex", gap: 6 }}><button className="approve-btn" disabled={!r.documentAvailable} onClick={() => onReview(r.id, 'verify')}>Approve</button><button className="reject-btn" onClick={() => onReview(r.id, 'reject')}>Reject</button></div> },
     ] },
     audit: { search: 'Search is not available for audit history', columns: [
       { label: 'Action', render: r => <b>{String(r.action || '').replace(/_/g, ' ')}</b> },
