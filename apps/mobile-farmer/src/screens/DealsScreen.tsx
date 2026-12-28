@@ -189,13 +189,13 @@ export default function DealsScreen({ user }: { user: any }) {
       case 'PENDING':
         return { bg: '#DBEAFE', text: '#1D4ED8', label: '🕒 Offer Pending' };
       case 'LOCKED':
-        return { bg: '#FEF3C7', text: '#D97706', label: '🔒 Funds Escrowed' };
+        return { bg: '#E5EEF6', text: '#315F91', label: '🔒 Funds Escrowed' };
       case 'COMPLETED':
         return { bg: '#DCFCE7', text: '#15803D', label: '✅ Completed' };
       case 'REJECTED':
         return { bg: '#FEE2E2', text: '#DC2626', label: '❌ Declined' };
       default:
-        return { bg: '#F1F5F9', text: '#64748B', label: status || 'Pending' };
+        return { bg: '#F4F7F5', text: '#586B62', label: status || 'Pending' };
     }
   };
 
@@ -309,7 +309,7 @@ export default function DealsScreen({ user }: { user: any }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+      <StatusBar barStyle="dark-content" backgroundColor="#F4F7F5" />
       
       {/* Header */}
       <View style={styles.headerContainer}>
@@ -348,7 +348,7 @@ export default function DealsScreen({ user }: { user: any }) {
       {/* List Content */}
       {loading ? (
         <View style={styles.centerLoading}>
-          <ActivityIndicator size="large" color="#059669" />
+          <ActivityIndicator size="large" color="#236B4C" />
           <Text style={styles.loadingText}>Fetching your deals...</Text>
         </View>
       ) : (
@@ -365,7 +365,7 @@ export default function DealsScreen({ user }: { user: any }) {
                 setRefreshing(true);
                 fetchDeals();
               }}
-              tintColor="#059669"
+              tintColor="#236B4C"
             />
           }
           ListEmptyComponent={
@@ -388,7 +388,7 @@ export default function DealsScreen({ user }: { user: any }) {
 const styles = StyleSheet.create({
   container: { 
     flex: 1, 
-    backgroundColor: '#F8FAFC' 
+    backgroundColor: '#F4F7F5' 
   },
   headerContainer: {
     flexDirection: 'row',
@@ -406,11 +406,11 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#586B62',
     marginTop: 2
   },
   dealBadge: {
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#DCE5DF',
     width: 32,
     height: 32,
     borderRadius: 16,
@@ -430,12 +430,12 @@ const styles = StyleSheet.create({
   tab: {
     paddingVertical: 8,
     paddingHorizontal: 14,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#DCE5DF',
     borderRadius: 12,
     alignItems: 'center'
   },
   activeTab: {
-    backgroundColor: '#059669'
+    backgroundColor: '#236B4C'
   },
   tabText: {
     fontSize: 12,
@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 14,
-    color: '#64748B',
+    color: '#586B62',
     fontWeight: '500'
   },
   listContent: { 
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
     padding: 16, 
     marginBottom: 14, 
     borderWidth: 1, 
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -490,7 +490,7 @@ const styles = StyleSheet.create({
     color: '#0F172A' 
   },
   roleChip: {
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F4F7F5',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6
@@ -513,11 +513,11 @@ const styles = StyleSheet.create({
   priceContainer: {
     marginTop: 12,
     marginBottom: 12,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F4F7F5',
     padding: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#F1F5F9'
+    borderColor: '#F4F7F5'
   },
   amountLabel: {
     fontSize: 9,
@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
   amount: { 
     fontSize: 20, 
     fontWeight: '800', 
-    color: '#059669' 
+    color: '#236B4C' 
   },
   detailsGroup: {
     gap: 6,
@@ -557,17 +557,17 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9'
+    borderTopColor: '#F4F7F5'
   },
   contactBtn: { 
     flex: 1, 
-    backgroundColor: '#F8FAFC', 
+    backgroundColor: '#F4F7F5', 
     height: 44, 
     borderRadius: 12, 
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0'
+    borderColor: '#DCE5DF'
   },
   contactBtnText: { 
     color: '#334155', 
@@ -576,12 +576,12 @@ const styles = StyleSheet.create({
   },
   completeBtn: { 
     flex: 1.5, 
-    backgroundColor: '#059669', 
+    backgroundColor: '#236B4C', 
     height: 44, 
     borderRadius: 12, 
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#059669',
+    shadowColor: '#236B4C',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.2,
     shadowRadius: 4,
@@ -609,14 +609,14 @@ const styles = StyleSheet.create({
   },
   waitingChip: {
     flex: 1.5,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F4F7F5',
     height: 44,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center'
   },
   waitingChipText: {
-    color: '#64748B',
+    color: '#586B62',
     fontWeight: '600',
     fontSize: 12
   },
