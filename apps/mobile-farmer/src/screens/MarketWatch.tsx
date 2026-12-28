@@ -51,21 +51,21 @@ const CATEGORIES = [
 const MARKETPLACE_SLIDES = [
   {
     eyebrow: 'FROM FARM TO TABLE',
-    title: 'Fresh from the farm.\\nStraight to your table.',
+    title: 'Fresh from the farm.\nStraight to your table.',
     description: 'Discover seasonal produce and buy directly from growers across Nigeria.',
     image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1400&q=85',
     accessibilityLabel: 'Lush green agricultural fields',
   },
   {
     eyebrow: 'GROWN WITH CARE',
-    title: 'Good food starts\\nwith good growers.',
+    title: 'Good food starts\nwith good growers.',
     description: 'Meet the people behind your food and support the farms that feed us.',
     image: 'https://images.unsplash.com/photo-1499529112087-3cb3b73cec95?auto=format&fit=crop&w=1400&q=85',
     accessibilityLabel: 'Freshly harvested farm produce',
   },
   {
     eyebrow: 'PROUDLY NIGERIAN',
-    title: 'From Nigerian farms\\nto your home.',
+    title: 'From Nigerian farms\nto your home.',
     description: 'Find fresh fruits, vegetables, grains and tubers from growers near you.',
     image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1400&q=85',
     accessibilityLabel: 'Colourful fresh produce at a market',
