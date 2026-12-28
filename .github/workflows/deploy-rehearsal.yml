@@ -1,0 +1,61 @@
+name: Deploy rehearsal
+on:
+  push:
+    branches: [deploy-db-update]
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: rehearsal
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:rehearsal@localhost:5432/postgres
+      JWT_SECRET: rehearsal-only-secret-value-not-used-anywhere
+      PORT: '3000'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Turn on SSL, as Neon has
+        run: |
+          docker exec -u postgres ${{ job.services.postgres.id }} bash -c 'cd "$PGDATA" && openssl req -new -x509 -days 1 -nodes -subj /CN=localhost -keyout server.key -out server.crt && chmod 600 server.key && psql -c "ALTER SYSTEM SET ssl = on" -c "SELECT pg_reload_conf()"'
+      - run: npm install --include=dev
+      - name: Create the database as production has it today, with one existing user
+        run: |
+          cp packages/database/prisma/schema.prisma /tmp/new.prisma
+          git show origin/main:packages/database/prisma/schema.prisma > packages/database/prisma/schema.prisma
+          npx prisma db push
+          cp /tmp/new.prisma packages/database/prisma/schema.prisma
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -v ON_ERROR_STOP=1 -c "INSERT INTO \"Farmer\" (id,name,phone,location) VALUES ('old-user','Old User','08000000001','Ibadan')"
+      - name: Run the Render build command, twice
+        env:
+          RENDER: 'true'
+        run: |
+          npx prisma generate && npm run build:api
+          npm run build:api
+      - name: Database matches the new schema
+        run: npx prisma migrate diff --from-config-datasource --to-schema packages/database/prisma/schema.prisma --exit-code
+      - name: Tests, admin portal and app type-check
+        run: |
+          npm test --workspace=api-backend
+          npm run build --workspace=agriflow-admin
+          npm run typecheck --workspace=mobile-farmer
+      - name: Web app bundles
+        working-directory: apps/mobile-farmer
+        run: npx expo export --platform web
+      - name: New API boots; old accounts and old clients still work
+        run: |
+          node dist/apps/api-backend/main.js &
+          sleep 10
+          curl -fsS http://localhost:3000/health
+          code=$(curl -s -o /tmp/out -w '%{http_code}' -X POST http://localhost:3000/farmer/register -H 'Content-Type: application/json' -d '{"name":"Old Client","location":"Lagos","phone":"08000000002","email":"old.client@example.com","username":"oldclient","password":"rehearsal-pass-1"}')
+          echo "register: $code"; test "$code" = 201
+          docker exec ${{ job.services.postgres.id }} psql -U postgres -tAc 'SELECT "accountType" FROM "Farmer" ORDER BY phone' | tee /tmp/types
+          test "$(tr '\n' ' ' < /tmp/types)" = "BOTH BOTH "

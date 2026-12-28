@@ -218,8 +218,9 @@ export class AdminService {
     }
 
     const assetPath = `v${version}/${publicId.split('/').map(encodeURIComponent).join('/') }.${format}`;
+    // Cloudinary signs the public ID and format only; the version is not part of the signature.
     const signature = createHash('sha1')
-      .update(assetPath + apiSecret)
+      .update(`${publicId}.${format}` + apiSecret)
       .digest('base64')
       .split('+').join('-')
       .split('/').join('_')
