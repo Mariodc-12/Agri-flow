@@ -36,6 +36,46 @@ export class ProductService {
     });
   }
 
+  async createEquipment(data: any) {
+    const name = typeof data.name === 'string' ? data.name.trim() : '';
+    const type = typeof data.type === 'string' ? data.type.trim() : '';
+    const location = typeof data.location === 'string' ? data.location.trim() : '';
+    const rateUnit = typeof data.rateUnit === 'string' ? data.rateUnit.trim() : '';
+    const rentalRate = Number(data.rentalRate);
+
+    if (!name || !type || !location || !rateUnit || !data.ownerId) {
+      throw new BadRequestException('Name, equipment type, location, rental rate unit and owner are required.');
+    }
+    if (!Number.isFinite(rentalRate) || rentalRate <= 0) {
+      throw new BadRequestException('Enter a valid rental rate greater than zero.');
+    }
+
+    const owner = await this.prisma.farmer.findUnique({ where: { id: data.ownerId } });
+    if (!owner) throw new NotFoundException('Equipment owner not found.');
+
+    return this.prisma.equipment.create({
+      data: {
+        name,
+        type,
+        description: typeof data.description === 'string' ? data.description.trim() : null,
+        rentalRate,
+        rateUnit,
+        location,
+        ownerId: data.ownerId,
+        images: Array.isArray(data.images) ? data.images.filter((image: unknown) => typeof image === 'string') : [],
+      },
+      include: { owner: { select: { name: true, phone: true, location: true } } },
+    });
+  }
+
+  async findAllEquipment() {
+    return this.prisma.equipment.findMany({
+      where: { availability: 'AVAILABLE' },
+      include: { owner: { select: { name: true, phone: true, location: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async getMyListings(userId: string) {
     return this.prisma.product.findMany({
       where: { farmerId: userId },
