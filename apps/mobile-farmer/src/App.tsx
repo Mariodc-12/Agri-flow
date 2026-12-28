@@ -35,6 +35,29 @@ interface User {
 const STORAGE_KEY = '@agriflow_user';
 const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
+type NavigationIconProps = { kind: 'market' | 'profile'; active: boolean };
+
+function NavigationIcon({ kind, active }: NavigationIconProps) {
+  const color = active ? '#236B4C' : '#819087';
+  if (kind === 'market') {
+    return (
+      <View style={styles.marketGlyph} accessibilityElementsHidden>
+        <View style={[styles.marketRoof, { borderColor: color }]} />
+        <View style={[styles.marketAwning, { backgroundColor: color }]} />
+        <View style={[styles.marketBody, { borderColor: color }]}>
+          <View style={[styles.marketDoor, { backgroundColor: color }]} />
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.profileGlyph} accessibilityElementsHidden>
+      <View style={[styles.profileHead, { backgroundColor: color }]} />
+      <View style={[styles.profileShoulders, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
 export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [isRegistered, setIsRegistered] = useState(false);
@@ -250,33 +273,33 @@ export default function App() {
 
       {/* Primary navigation */}
       <View style={styles.navBar}>
-        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('MARKET')}>
-          <Text style={[styles.navIcon, currentView === 'MARKET' && styles.activeNav]}>⌂</Text>
+        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('MARKET')} accessibilityRole="button" accessibilityLabel="Market">
+          <NavigationIcon kind="market" active={currentView === 'MARKET'} />
           <Text style={[styles.navText, currentView === 'MARKET' && styles.activeText]}>Market</Text>
           {currentView === 'MARKET' && <View style={styles.activeDot} />}
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('MACHINERY')}>
-          <Text style={[styles.navIcon, currentView === 'MACHINERY' && styles.activeNav]}>⚙</Text>
-          <Text style={[styles.navText, currentView === 'MACHINERY' && styles.activeText]}>Machinery</Text>
-          {currentView === 'MACHINERY' && <View style={styles.activeDot} />}
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('DEALS')}>
+        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('DEALS')} accessibilityRole="button" accessibilityLabel="Deals">
           <Text style={[styles.navIcon, currentView === 'DEALS' && styles.activeNav]}>⇄</Text>
           <Text style={[styles.navText, currentView === 'DEALS' && styles.activeText]}>Deals</Text>
           {currentView === 'DEALS' && <View style={styles.activeDot} />}
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('SELL')}>
+        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('SELL')} accessibilityRole="button" accessibilityLabel="Sell">
           <View style={[styles.sellButtonContainer, currentView === 'SELL' && styles.sellButtonActive]}>
             <Text style={styles.sellButtonIcon}>+</Text>
           </View>
           <Text style={[styles.navText, currentView === 'SELL' && styles.activeText]}>Sell</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('PROFILE')}>
-          <Text style={[styles.navIcon, currentView === 'PROFILE' && styles.activeNav]}>○</Text>
+        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('MACHINERY')} accessibilityRole="button" accessibilityLabel="Machinery">
+          <Text style={[styles.navIcon, currentView === 'MACHINERY' && styles.activeNav]}>⚙</Text>
+          <Text style={[styles.navText, currentView === 'MACHINERY' && styles.activeText]}>Machinery</Text>
+          {currentView === 'MACHINERY' && <View style={styles.activeDot} />}
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('PROFILE')} accessibilityRole="button" accessibilityLabel="Profile">
+          <NavigationIcon kind="profile" active={currentView === 'PROFILE'} />
           <Text style={[styles.navText, currentView === 'PROFILE' && styles.activeText]}>Profile</Text>
           {currentView === 'PROFILE' && <View style={styles.activeDot} />}
         </TouchableOpacity>
@@ -318,6 +341,15 @@ const styles = StyleSheet.create({
   activeNav: {
     opacity: 1,
   },
+  marketGlyph: { width: 26, height: 24, alignItems: 'center', justifyContent: 'flex-end' },
+  marketRoof: { width: 22, height: 7, borderWidth: 1.8, borderBottomWidth: 0, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  marketAwning: { width: 24, height: 5, borderRadius: 2, marginTop: -1 },
+  marketBody: { width: 19, height: 10, borderWidth: 1.8, borderTopWidth: 0, alignItems: 'center', justifyContent: 'flex-end' },
+  marketDoor: { width: 4, height: 7, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
+  profileGlyph: { width: 26, height: 24, alignItems: 'center', justifyContent: 'center' },
+  profileHead: { width: 8, height: 8, borderRadius: 4 },
+  profileShoulders: { width: 19, height: 10, borderTopLeftRadius: 10, borderTopRightRadius: 10, marginTop: 2 },
+
   navText: {
     fontSize: 10,
     fontWeight: '500',
