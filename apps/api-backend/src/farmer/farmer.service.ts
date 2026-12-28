@@ -41,8 +41,11 @@ export class FarmerService {
 
   // Issue a short-lived, single-asset upload signature. The API secret never leaves the server.
   async createKycUploadTicket(userId: string) {
-    const user = await this.prisma.farmer.findUnique({ where: { id: userId }, select: { id: true, kycStatus: true } });
-    if (!user) throw new NotFoundException('Farmer not found');
+    const user = await this.prisma.farmer.findUnique({ where: { id: userId }, select: { id: true, kycStatus: true, accountType: true } });
+    if (!user) throw new NotFoundException('Account not found');
+    if (!['FARMER', 'BOTH'].includes(user.accountType || 'FARMER')) {
+      throw new ForbiddenException('Identity verification is only required for farmer accounts.');
+    }
     if (user.kycStatus === 'VERIFIED') throw new BadRequestException('You are already verified.');
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.CLOUDINARY_API_KEY;
@@ -85,10 +88,13 @@ export class FarmerService {
     }
     if (idNumber.length < 6 || idNumber.length > 30) throw new BadRequestException('Enter your ID number.');
     if (!idPublicId) throw new BadRequestException('Upload a photo of your ID.');
-    await this.assertAuthenticatedKycAsset(userId, idPublicId);
     const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('Farmer not found');
+    if (!user) throw new NotFoundException('Account not found');
+    if (!['FARMER', 'BOTH'].includes(user.accountType || 'FARMER')) {
+      throw new ForbiddenException('Identity verification is only required for farmer accounts.');
+    }
     if (user.kycStatus === 'VERIFIED') throw new BadRequestException('You are already verified.');
+    await this.assertAuthenticatedKycAsset(userId, idPublicId);
 
     const updated = await this.prisma.farmer.update({
       where: { id: userId },
