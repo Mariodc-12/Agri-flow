@@ -35,6 +35,9 @@ model Transaction {
   totalAmount Float
   serviceFee  Float
   status      String   @default("LOCKED")
+  paymentStatus String @default("UNPAID")
+  paymentReference String? @unique
+  paymentPaidAt DateTime?
   createdAt   DateTime @default(now())
   productId   String
   farmerId    String
@@ -59,6 +62,9 @@ model Farmer {
   phone        String        @unique
   location     String
   isAdmin      Boolean       @default(false)
+  isSuspended  Boolean       @default(false)
+  suspendedAt  DateTime?
+  suspensionReason String?
   email        String?       @unique
   username     String?       @unique
   passwordHash String?
@@ -102,4 +108,28 @@ model Equipment {
 
   @@index([type, availability])
   @@index([location])
+}
+
+model AdminAuditLog {
+  id        String   @id @default(uuid())
+  adminId   String
+  action    String
+  entity    String
+  entityId  String
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId, createdAt])
+  @@index([adminId, createdAt])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  farmerId  String
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([farmerId, expiresAt])
 }
