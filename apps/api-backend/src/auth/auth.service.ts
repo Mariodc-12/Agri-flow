@@ -6,6 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { signToken } from './jwt.util';
 
@@ -86,7 +87,7 @@ export class AuthService {
       where: { OR: [{ email: identifier }, { username: identifier }] },
     });
     const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !user.passwordHash || !ok) {
+    if (!user || !user.passwordHash || !ok || user.isSuspended) {
       throw new UnauthorizedException('Incorrect email/username or password.');
     }
     return { token: signToken(user.id), user: toPublicFarmer(user) };
@@ -101,10 +102,84 @@ export class AuthService {
       where: { OR: [{ email: identifier }, { username: identifier }] },
     });
     const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
-    if (!user || !user.passwordHash || !ok || !user.isAdmin) {
+    if (!user || !user.passwordHash || !ok || !user.isAdmin || user.isSuspended) {
       throw new UnauthorizedException('Invalid administrator credentials.');
     }
     return { token: signToken(user.id), user: toPublicFarmer(user) };
+  }
+
+
+  /**
+   * Password reset requests always return the same response to avoid account
+   * enumeration. Delivery requires RESEND_API_KEY, RESEND_FROM_EMAIL and
+   * APP_WEB_URL to be configured in the API environment.
+   */
+  async requestPasswordReset(body: any) {
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) throw new BadRequestException('Enter a valid email address.');
+
+    const user = await this.prisma.farmer.findUnique({ where: { email } });
+    if (user && !user.isSuspended && process.env.RESEND_API_KEY &&
+        process.env.RESEND_FROM_EMAIL && process.env.APP_WEB_URL) {
+      const rawToken = randomBytes(32).toString('hex');
+      const tokenHash = createHash('sha256').update(rawToken).digest('hex');
+      await this.prisma.passwordResetToken.create({
+        data: {
+          farmerId: user.id,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 30 * 60 * 1000),
+        },
+      });
+      const resetUrl = new URL('/reset-password', process.env.APP_WEB_URL);
+      resetUrl.searchParams.set('token', rawToken);
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + process.env.RESEND_API_KEY,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: process.env.RESEND_FROM_EMAIL,
+          to: [user.email],
+          subject: 'Reset your AgriFlow password',
+          html: '<p>We received a request to reset your AgriFlow password.</p><p><a href="' +
+            resetUrl.toString() + '">Reset password</a></p><p>This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p>',
+        }),
+      });
+      if (!response.ok) {
+        await this.prisma.passwordResetToken.delete({ where: { tokenHash } });
+        throw new Error('Password reset email delivery failed.');
+      }
+    }
+
+    return { message: 'If an account exists for that email, password reset instructions will be sent.' };
+  }
+
+  async resetPassword(body: any) {
+    const token = String(body?.token ?? '');
+    const next = String(body?.newPassword ?? '');
+    if (!/^[a-f0-9]{64}$/i.test(token)) throw new BadRequestException('This reset link is invalid or expired.');
+    if (next.length < 8) throw new BadRequestException('Password must be at least 8 characters.');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const reset = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash } });
+    if (!reset || reset.usedAt || reset.expiresAt <= new Date()) {
+      throw new BadRequestException('This reset link is invalid or expired.');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.farmer.update({
+        where: { id: reset.farmerId },
+        data: { passwordHash: await bcrypt.hash(next, 12) },
+      });
+      await tx.passwordResetToken.update({
+        where: { id: reset.id },
+        data: { usedAt: new Date() },
+      });
+      await tx.passwordResetToken.deleteMany({
+        where: { farmerId: reset.farmerId, id: { not: reset.id } },
+      });
+    });
+    return { ok: true, message: 'Password updated. You can now sign in.' };
   }
 
   async changePassword(userId: string, body: any) {
