@@ -57,6 +57,11 @@ export class ProductController {
     return this.productService.rejectOffer(transactionId, farmerId);
   }
 
+  @Patch('transactions/:id/cancel-unpaid')
+  async cancelUnpaidOffer(@CurrentUser() userId: string, @Param('id') transactionId: string) {
+    return this.productService.cancelUnpaidOffer(transactionId, userId);
+  }
+
   // 8. Buyer confirms delivery, releases escrow funds to farmer
   @Patch('transactions/:id/complete')
   async completeTransaction(@CurrentUser() buyerId: string, @Param('id') transactionId: string) {
