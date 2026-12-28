@@ -16,6 +16,7 @@ export class ProductService {
   private async assertVerified(userId: string) {
     const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('Account not found.');
+    if (user.isSuspended) throw new ForbiddenException('This account is suspended. Contact AgriFlow support.');
     if (!user.isAdmin && user.kycStatus !== 'VERIFIED') {
       throw new ForbiddenException('Your account must be verified before you can post listings. Submit your ID in Profile.');
     }
@@ -152,6 +153,7 @@ export class ProductService {
   private async ensureBuyerRecord(farmerId: string) {
     const farmer = await this.prisma.farmer.findUnique({ where: { id: farmerId } });
     if (!farmer) throw new NotFoundException('User not found');
+    if (farmer.isSuspended) throw new ForbiddenException('This account is suspended. Contact AgriFlow support.');
 
     return this.prisma.buyer.upsert({
       where: { id: farmerId },
@@ -234,12 +236,12 @@ export class ProductService {
 
       const acceptedOffer = await tx.transaction.update({
         where: { id: transactionId },
-        data: { status: 'LOCKED' },
+        data: { status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID' },
       });
 
       await tx.product.update({
         where: { id: offer.productId },
-        data: { status: 'PENDING_DELIVERY' },
+        data: { status: 'RESERVED_AWAITING_PAYMENT' },
       });
 
       // Auto-reject any other pending offers on this product
@@ -270,11 +272,11 @@ export class ProductService {
 
       await this.sms.sendSms(
         offer.buyer.phone,
-        `AgriFlow: Your offer of ₦${offer.totalAmount.toLocaleString()} was ACCEPTED! Funds are held in escrow. Contact the seller to arrange delivery.`,
+        `AgriFlow: Your offer of ₦${offer.totalAmount.toLocaleString()} was accepted. Payment is not yet enabled in AgriFlow; do not send money outside the app. We will notify you when secure payment is available.`,
       );
       await this.notifications.create(
         offer.buyerId,
-        `Your offer of ₦${offer.totalAmount.toLocaleString()} on ${offer.product.crop} was accepted! Funds are held in escrow.`,
+        `Your offer of ₦${offer.totalAmount.toLocaleString()} on ${offer.product.crop} was accepted. AgriFlow payment is not yet enabled; do not send money outside the app.`,
         'OFFER_ACCEPTED',
       );
 
@@ -340,8 +342,11 @@ export class ProductService {
     if (transaction.buyerId !== buyerId) {
       throw new ForbiddenException('Only the buyer can confirm delivery.');
     }
+    if (transaction.paymentStatus !== 'PAID') {
+      throw new BadRequestException('This deal cannot be completed because AgriFlow has not confirmed payment. Secure payments are not enabled yet.');
+    }
     if (transaction.status !== 'LOCKED') {
-      throw new BadRequestException('Only locked (accepted) deals can be completed.');
+      throw new BadRequestException('Only paid, locked deals can be completed.');
     }
 
     const updated = await this.prisma.transaction.update({
