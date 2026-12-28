@@ -49,6 +49,9 @@ export class ProductService {
     if (!Number.isFinite(rentalRate) || rentalRate <= 0) {
       throw new BadRequestException('Enter a valid rental rate greater than zero.');
     }
+    if (!['hour', 'day', 'week'].includes(rateUnit)) {
+      throw new BadRequestException('Rental rate unit must be hour, day or week.');
+    }
 
     const owner = await this.prisma.farmer.findUnique({ where: { id: data.ownerId } });
     if (!owner) throw new NotFoundException('Equipment owner not found.');
