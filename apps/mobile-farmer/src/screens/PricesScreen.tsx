@@ -137,7 +137,7 @@ export default function PricesScreen({ user, onBack }: PricesScreenProps) {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#059669" />
+          <ActivityIndicator size="large" color="#236B4C" />
           <Text style={styles.loadingText}>Fetching market prices...</Text>
         </View>
       ) : (
@@ -150,7 +150,7 @@ export default function PricesScreen({ user, onBack }: PricesScreenProps) {
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
-              tintColor="#059669"
+              tintColor="#236B4C"
               onRefresh={() => {
                 setRefreshing(true);
                 fetchPrices(locationInput);
@@ -175,7 +175,7 @@ export default function PricesScreen({ user, onBack }: PricesScreenProps) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: '#F4F7F5',
   },
   center: {
     flex: 1,
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 12,
     fontSize: 14,
-    color: '#64748B',
+    color: '#586B62',
     fontWeight: '500',
   },
   headerContainer: {
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   },
   backButtonText: {
     fontSize: 14,
-    color: '#059669',
+    color: '#236B4C',
     fontWeight: '700',
   },
   title: {
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 13,
-    color: '#64748B',
+    color: '#586B62',
     marginTop: 2,
   },
   searchContainer: {
@@ -225,12 +225,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     fontSize: 14,
     color: '#0F172A',
   },
   searchButton: {
-    backgroundColor: '#059669',
+    backgroundColor: '#236B4C',
     paddingHorizontal: 18,
     justifyContent: 'center',
     borderRadius: 12,
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: '#DCE5DF',
     shadowColor: '#0F172A',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.04,
@@ -269,16 +269,16 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   locationBadge: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#F4F7F5',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: '#F4F7F5',
   },
   locationText: {
     fontSize: 11,
-    color: '#64748B',
+    color: '#586B62',
     fontWeight: '600',
   },
   priceRow: {
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
   },
   divider: {
     width: 1,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: '#DCE5DF',
     marginHorizontal: 8,
   },
   priceLabel: {
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
     color: '#334155',
   },
   liveValue: {
-    color: '#059669',
+    color: '#236B4C',
   },
   priceUnit: {
     fontSize: 11,
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
+    borderTopColor: '#F4F7F5',
     alignItems: 'center',
   },
   listingsText: {
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   unitNote: {
     marginTop: 8,
     fontSize: 10,
-    color: '#D97706',
+    color: '#315F91',
     textAlign: 'center',
   },
   emptyContainer: {
