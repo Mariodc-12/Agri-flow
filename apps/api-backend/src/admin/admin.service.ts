@@ -169,6 +169,76 @@ export class AdminService {
     }));
   }
 
+
+  async suspendUser(adminId: string, userId: string, reason?: string) {
+    await this.assertAdmin(adminId);
+    if (adminId === userId) throw new ForbiddenException('You cannot suspend your own administrator account.');
+    const target = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    if (!target) throw new ForbiddenException('Account not found.');
+    if (target.isAdmin) throw new ForbiddenException('Administrator accounts cannot be suspended through this action.');
+    const note = String(reason ?? '').trim().slice(0, 500);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.farmer.update({
+        where: { id: userId },
+        data: { isSuspended: true, suspendedAt: new Date(), suspensionReason: note || 'Suspended by AgriFlow administrator.' },
+        select: { id: true, name: true, email: true, isSuspended: true, suspendedAt: true, suspensionReason: true },
+      });
+      await tx.adminAuditLog.create({
+        data: { adminId, action: 'USER_SUSPENDED', entity: 'Farmer', entityId: userId, metadata: { reason: note || null } },
+      });
+      return user;
+    });
+    return updated;
+  }
+
+  async reinstateUser(adminId: string, userId: string) {
+    await this.assertAdmin(adminId);
+    const target = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    if (!target) throw new ForbiddenException('Account not found.');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.farmer.update({
+        where: { id: userId },
+        data: { isSuspended: false, suspendedAt: null, suspensionReason: null },
+        select: { id: true, name: true, email: true, isSuspended: true },
+      });
+      await tx.adminAuditLog.create({
+        data: { adminId, action: 'USER_REINSTATED', entity: 'Farmer', entityId: userId },
+      });
+      return user;
+    });
+    return updated;
+  }
+
+  async removeListing(adminId: string, productId: string, reason?: string) {
+    await this.assertAdmin(adminId);
+    const product = await this.prisma.product.findUnique({ where: { id: productId } });
+    if (!product) throw new ForbiddenException('Listing not found.');
+    if (product.status === 'REMOVED') return { id: productId, status: 'REMOVED' };
+    if (product.status !== 'AVAILABLE') {
+      throw new ForbiddenException('Only available listings can be removed. Deals already in progress are preserved.');
+    }
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const listing = await tx.product.update({
+        where: { id: productId },
+        data: { status: 'REMOVED' },
+      });
+      await tx.adminAuditLog.create({
+        data: {
+          adminId, action: 'LISTING_REMOVED', entity: 'Product', entityId: productId,
+          metadata: { reason: String(reason ?? '').trim().slice(0, 500) || null },
+        },
+      });
+      return listing;
+    });
+    return updated;
+  }
+
+  async auditLogs(adminId: string, limit = 100) {
+    await this.assertAdmin(adminId);
+    const take = Math.min(Math.max(Number(limit) || 100, 1), 200);
+    return this.prisma.adminAuditLog.findMany({ take, orderBy: { createdAt: 'desc' } });
+  }
+
   async transactions(adminId: string, q?: string) {
     await this.assertAdmin(adminId);
     const term = q?.trim();
