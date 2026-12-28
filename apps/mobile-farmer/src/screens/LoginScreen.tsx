@@ -15,9 +15,10 @@ import {
 interface LoginProps {
   onLoginSuccess: (identifier: string, password: string) => Promise<void>;
   onRegisterPress: () => void;
+  onForgotPasswordPress: () => void;
 }
 
-export default function LoginScreen({ onLoginSuccess, onRegisterPress }: LoginProps) {
+export default function LoginScreen({ onLoginSuccess, onRegisterPress, onForgotPasswordPress }: LoginProps) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -78,6 +79,10 @@ export default function LoginScreen({ onLoginSuccess, onRegisterPress }: LoginPr
                 onSubmitEditing={handleLoginPress}
               />
             </View>
+
+            <TouchableOpacity style={styles.forgotLinkWrap} onPress={onForgotPasswordPress} disabled={loading}>
+              <Text style={styles.forgotLink}>Forgot password?</Text>
+            </TouchableOpacity>
 
             <TouchableOpacity 
               style={[styles.button, loading && styles.buttonDisabled]} 
@@ -188,6 +193,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#0F172A',
   },
+  forgotLinkWrap: { alignSelf: 'flex-end', marginTop: -8, marginBottom: 6, paddingVertical: 6 },
+  forgotLink: { color: '#236B4C', fontSize: 13, fontWeight: '700' },
   button: {
     backgroundColor: '#236B4C',
     padding: 18,
