@@ -57,12 +57,15 @@ Before production deployment:
 
 Scripts are available in the database workspace: `prisma:generate`, `migrate:deploy`, and `migrate:dev`.
 
+## CI status
+
+The first CI run failed at `npm ci` because the committed workspace lockfile is inconsistent with package manifests (missing and mismatched package entries). The workflow now uses `npm install` as a temporary unblocker so builds can be evaluated; the lockfile still needs to be regenerated and committed, then CI should return to `npm ci` for reproducible installs.
+
 ## Still outstanding
 
 - Buyer role model and authorization design. Existing farmer accounts intentionally act as buyers too; do not split them without a data migration plan.
 - Admin-only short-lived access for authenticated KYC documents and legacy document conversion.
-- Client-side forgot/reset password screens.
-- Audit-log page in the admin portal.
+- Client-side forgot/reset password screens in the farmer app.
 - Payment provider adapter, verified webhooks, ledger, settlement, refunds, disputes and reconciliation.
 - Automated backend tests for auth, KYC-gated listing creation, admin-only routes, suspension, reset-token expiry/reuse and payment-state transitions.
 - Prisma migration baseline for fresh databases.
