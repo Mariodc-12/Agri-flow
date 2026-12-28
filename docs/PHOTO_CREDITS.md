@@ -25,3 +25,11 @@ Wikimedia photographs are used with their stated licenses. The other category ph
 - **Other equipment / irrigation pumps:** “Water pumping machine.jpg”, Anniwinner, Wikimedia Commons, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Water_pumping_machine.jpg
 
 The two CC BY-SA 4.0 images are displayed unmodified. Their attribution and share-alike terms apply to reuse.
+
+## Marketplace hero carousel
+
+The three background photographs are served from Unsplash and are used under the Unsplash License:
+
+- Slide 1 — agricultural fields: https://images.unsplash.com/photo-1500382017468-9049fed747ef
+- Slide 2 — farm produce: https://images.unsplash.com/photo-1499529112087-3cb3b73cec95
+- Slide 3 — fresh produce market: https://images.unsplash.com/photo-1542838132-92c53300491e
