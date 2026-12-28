@@ -5,6 +5,11 @@ import { AppService } from './app.service';
 export class AppController {
   constructor(private readonly appService: AppService) {}
 
+  @Get('health')
+  health() {
+    return { status: 'ok' };
+  }
+
   @Post('register')
   async register(@Body() body: { name: string; location: string; phone: string }) {
     return this.appService.registerFarmer(body);
