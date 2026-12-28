@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import BrandLogo from '../components/BrandLogo';
 import { 
   View, 
   Text, 
@@ -313,6 +314,7 @@ export default function DealsScreen({ user }: { user: any }) {
       
       {/* Header */}
       <View style={styles.headerContainer}>
+        <BrandLogo />
         <View>
           <Text style={styles.title}>Your Deals 🤝</Text>
           <Text style={styles.subtitle}>Track offers, escrow & purchase history</Text>
