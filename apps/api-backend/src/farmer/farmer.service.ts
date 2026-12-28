@@ -1,4 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService, toPublicFarmer } from '../auth/auth.service';
 import { NotificationService } from '../notifications/notification.service';
@@ -38,19 +39,53 @@ export class FarmerService {
     return toPublicFarmer(updated);
   }
 
+  // Issue a short-lived, single-asset upload signature. The API secret never leaves the server.
+  async createKycUploadTicket(userId: string) {
+    const user = await this.prisma.farmer.findUnique({ where: { id: userId }, select: { id: true, kycStatus: true } });
+    if (!user) throw new NotFoundException('Farmer not found');
+    if (user.kycStatus === 'VERIFIED') throw new BadRequestException('You are already verified.');
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    if (!cloudName || !apiKey || !apiSecret) throw new ServiceUnavailableException('Secure ID uploads are not configured yet.');
+    const timestamp = Math.floor(Date.now() / 1000);
+    const publicId = `kyc/${userId}/${randomUUID()}`;
+    const signedParams = `public_id=${publicId}&timestamp=${timestamp}&type=authenticated`;
+    const signature = createHash('sha1').update(signedParams + apiSecret).digest('hex');
+    return { cloudName, apiKey, timestamp, publicId, type: 'authenticated', signature };
+  }
+
+  private async assertAuthenticatedKycAsset(userId: string, publicId: string) {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    if (!cloudName || !apiKey || !apiSecret) throw new ServiceUnavailableException('Secure ID uploads are not configured yet.');
+    if (!publicId.startsWith(`kyc/${userId}/`) || publicId.length > 240) {
+      throw new BadRequestException('The uploaded ID does not belong to this account.');
+    }
+    const url = `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/authenticated/${encodeURIComponent(publicId)}`;
+    const response = await fetch(url, {
+      headers: { Authorization: 'Basic ' + Buffer.from(`${apiKey}:${apiSecret}`).toString('base64') },
+    });
+    if (!response.ok) throw new BadRequestException('Upload not found. Please upload your ID again.');
+    const asset: any = await response.json();
+    if (asset.type !== 'authenticated' || asset.resource_type !== 'image' || !asset.bytes) {
+      throw new BadRequestException('The ID must be uploaded as a private authenticated image.');
+    }
+  }
+
   // --- KYC: farmer side ---
   async submitKyc(userId: string, body: any) {
     const idType = String(body?.idType ?? 'NIN');
     const idNumber = String(body?.idNumber ?? '').replace(/\s+/g, '');
-    const idUrl = String(body?.idUrl ?? '');
+    const idPublicId = String(body?.idPublicId ?? '');
     if (!ID_TYPES.includes(idType)) throw new BadRequestException('Choose a valid ID type.');
     if (idType === 'NIN' && !/^\d{11}$/.test(idNumber)) {
       throw new BadRequestException('A NIN is exactly 11 digits.');
     }
     if (idNumber.length < 6 || idNumber.length > 30) throw new BadRequestException('Enter your ID number.');
-    if (!/^https:\/\/res\.cloudinary\.com\//.test(idUrl)) {
-      throw new BadRequestException('Upload a photo of your ID.');
-    }
+    if (!idPublicId) throw new BadRequestException('Upload a photo of your ID.');
+    await this.assertAuthenticatedKycAsset(userId, idPublicId);
     const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('Farmer not found');
     if (user.kycStatus === 'VERIFIED') throw new BadRequestException('You are already verified.');
@@ -61,7 +96,8 @@ export class FarmerService {
         kycStatus: 'PENDING',
         kycIdType: idType,
         kycNin: idNumber,
-        kycIdUrl: idUrl,
+        kycIdUrl: null,
+        kycIdPublicId: idPublicId,
         kycNote: null,
         kycSubmittedAt: new Date(),
       },
@@ -90,7 +126,7 @@ export class FarmerService {
     });
     // Admins may see the ID number and photo for review; never the password hash.
     return rows.map((f: any) => {
-      const { passwordHash, ...rest } = f;
+      const { passwordHash, kycIdUrl, kycIdPublicId, ...rest } = f;
       return rest;
     });
   }
