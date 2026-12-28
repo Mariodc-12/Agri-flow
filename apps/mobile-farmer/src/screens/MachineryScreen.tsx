@@ -55,7 +55,9 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
   const visibleEquipment = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return equipment.filter((item) => {
-      const matchesType = selectedType === 'All' || String(item.type || '').toLowerCase() === selectedType.toLowerCase();
+      const normalizedType = String(item.type || '').toLowerCase().replace(/s$/, '');
+      const matchesType = selectedType === 'All' ||
+        (selectedType === 'Other' ? !['tractor', 'truck', 'harvester', 'tiller'].includes(normalizedType) : normalizedType === selectedType.toLowerCase().replace(/s$/, ''));
       const matchesQuery = !normalized ||
         String(item.name || '').toLowerCase().includes(normalized) ||
         String(item.type || '').toLowerCase().includes(normalized) ||
@@ -63,18 +65,6 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
       return matchesType && matchesQuery;
     });
   }, [equipment, query, selectedType]);
-
-  const visibleTypes = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return EQUIPMENT_TYPES.filter((type) => {
-      const matchesType = selectedType === 'All' || type.id === selectedType;
-      const matchesQuery =
-        !normalized ||
-        type.title.toLowerCase().includes(normalized) ||
-        type.detail.toLowerCase().includes(normalized);
-      return type.id !== 'All' && matchesType && matchesQuery;
-    });
-  }, [query, selectedType]);
 
   const location = user.location?.trim() || 'Set your farm location';
 
@@ -242,7 +232,7 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
         <View style={styles.ownerNote}>
           <Text style={styles.ownerTitle}>Have equipment sitting idle?</Text>
           <Text style={styles.ownerBody}>
-            Equipment owners will be able to list machinery and earn from rentals on AgriFlow.
+            Use the Sell tab to publish your tractor, truck or other equipment for rent.
           </Text>
         </View>
       </ScrollView>
