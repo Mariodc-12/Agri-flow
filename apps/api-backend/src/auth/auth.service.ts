@@ -190,9 +190,12 @@ export class AuthService {
     if (!user?.passwordHash || !(await bcrypt.compare(current, user.passwordHash))) {
       throw new UnauthorizedException('Current password is incorrect.');
     }
-    await this.prisma.farmer.update({
-      where: { id: userId },
-      data: { passwordHash: await bcrypt.hash(next, 10) },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.farmer.update({
+        where: { id: userId },
+        data: { passwordHash: await bcrypt.hash(next, 12) },
+      });
+      await tx.passwordResetToken.deleteMany({ where: { farmerId: userId } });
     });
     return { ok: true };
   }
