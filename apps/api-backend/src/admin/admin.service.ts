@@ -1,4 +1,5 @@
-import { ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { createHash } from 'crypto';
 import { idLast4 } from '../auth/kyc-crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -108,6 +109,109 @@ export class AdminService {
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
+  }
+
+  /** Admin edits another account's details (and can set a new password). */
+  async updateUser(adminId: string, userId: string, body: any) {
+    await this.assertAdmin(adminId);
+    const target = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    if (!target) throw new NotFoundException('Account not found.');
+    if (target.isAdmin && adminId !== userId) {
+      throw new ForbiddenException('Another administrator account cannot be edited here.');
+    }
+    const data: Record<string, any> = {};
+    const changed: string[] = [];
+    if (body?.name !== undefined) {
+      const name = String(body.name).trim();
+      if (name.length < 2 || name.length > 100) throw new BadRequestException('Name must be 2 to 100 characters.');
+      data.name = name; changed.push('name');
+    }
+    if (body?.location !== undefined) {
+      const location = String(body.location).trim();
+      if (!location || location.length > 120) throw new BadRequestException('Enter a location.');
+      data.location = location; changed.push('location');
+    }
+    if (body?.phone !== undefined) {
+      const phone = String(body.phone).replace(/\s+/g, '');
+      if (!/^\+?\d{10,15}$/.test(phone)) throw new BadRequestException('Enter a valid phone number.');
+      data.phone = phone; changed.push('phone');
+    }
+    if (body?.email !== undefined) {
+      const email = String(body.email).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new BadRequestException('Enter a valid email address.');
+      data.email = email; changed.push('email');
+    }
+    if (body?.username !== undefined) {
+      const username = String(body.username).trim().toLowerCase();
+      if (!/^[a-z0-9_.]{3,30}$/.test(username)) throw new BadRequestException('Username must be 3-30 characters: letters, numbers, dots or underscores.');
+      data.username = username; changed.push('username');
+    }
+    if (body?.accountType !== undefined) {
+      const accountType = String(body.accountType).toUpperCase();
+      if (!['BUYER', 'FARMER', 'BOTH'].includes(accountType)) throw new BadRequestException('Account type must be BUYER, FARMER or BOTH.');
+      data.accountType = accountType; changed.push('accountType');
+    }
+    if (body?.newPassword !== undefined && String(body.newPassword) !== '') {
+      const pw = String(body.newPassword);
+      if (pw.length < 8) throw new BadRequestException('Password must be at least 8 characters.');
+      data.passwordHash = await bcrypt.hash(pw, 10);
+      data.tokenVersion = { increment: 1 }; // signs the person out everywhere
+      changed.push('password');
+    }
+    if (!changed.length) throw new BadRequestException('Nothing to change.');
+
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const user = await tx.farmer.update({
+          where: { id: userId },
+          data,
+          select: { id: true, name: true, phone: true, email: true, username: true, location: true, accountType: true, isAdmin: true, isSuspended: true, suspensionReason: true, kycStatus: true, createdAt: true },
+        });
+        if (data.name !== undefined || data.phone !== undefined) {
+          await tx.buyer.updateMany({ where: { id: userId }, data: { ...(data.name !== undefined ? { name: data.name } : {}), ...(data.phone !== undefined ? { phone: data.phone } : {}) } });
+        }
+        await tx.adminAuditLog.create({
+          data: { adminId, action: 'USER_EDITED', entity: 'Farmer', entityId: userId, metadata: { fields: changed } },
+        });
+        return user;
+      });
+      return updated;
+    } catch (e: any) {
+      if (e?.code === 'P2002') throw new ConflictException('That email, username or phone number is already used by another account.');
+      throw e;
+    }
+  }
+
+  /**
+   * Permanently removes an account that never took part in a deal. Accounts with deal history
+   * cannot be deleted (money and ratings depend on them); suspend those instead.
+   */
+  async deleteUser(adminId: string, userId: string) {
+    await this.assertAdmin(adminId);
+    if (adminId === userId) throw new ForbiddenException('You cannot delete your own administrator account.');
+    const target = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    if (!target) throw new NotFoundException('Account not found.');
+    if (target.isAdmin) throw new ForbiddenException('Administrator accounts cannot be deleted here.');
+    const deals = await this.prisma.transaction.count({ where: { OR: [{ farmerId: userId }, { buyerId: userId }] } });
+    if (deals > 0) {
+      throw new BadRequestException('This account has deal history, so it cannot be deleted. Suspend it instead.');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.notification.deleteMany({ where: { farmerId: userId } });
+      await tx.passwordResetToken.deleteMany({ where: { farmerId: userId } });
+      await tx.product.deleteMany({ where: { farmerId: userId } });
+      await tx.equipment.deleteMany({ where: { ownerId: userId } });
+      await tx.buyer.deleteMany({ where: { id: userId } });
+      await tx.phoneVerification.deleteMany({ where: { phone: target.phone } });
+      await tx.farmer.delete({ where: { id: userId } });
+      await tx.adminAuditLog.create({
+        data: {
+          adminId, action: 'USER_DELETED', entity: 'Farmer', entityId: userId,
+          metadata: { name: target.name, phone: target.phone, email: target.email, username: target.username },
+        },
+      });
+    });
+    return { deleted: true };
   }
 
   async listings(adminId: string, q?: string) {

@@ -89,6 +89,16 @@ function App() {
   const [error, setError] = useState('');
   const [mobileNav, setMobileNav] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [editing, setEditing] = useState<Row | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('.admin-menu-wrap')) setMenuOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [menuOpen]);
 
   const logout = useCallback(() => {
     localStorage.removeItem('agriflow_admin_token');
@@ -187,7 +197,25 @@ function App() {
     }
   };
 
+  const saveUser = async (id: string, fields: Record<string, string>) => {
+    await request('/admin/users/' + id, token, { method: 'PATCH', body: JSON.stringify(fields) });
+    setEditing(null);
+    await loadPage('users', query);
+  };
+
+  const deleteUser = async (r: Row) => {
+    const typed = window.prompt('This permanently deletes ' + r.name + ' and their listings. It cannot be undone.\n\nType DELETE to confirm:');
+    if (typed === null) return;
+    if (typed.trim() !== 'DELETE') { setError('Deletion cancelled: you did not type DELETE.'); return; }
+    try {
+      await request('/admin/users/' + r.id, token, { method: 'DELETE' });
+      await loadPage('users', query);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to delete this account.'); }
+  };
+
   const moneyAction = async (kind: string, r: Row) => {
+    if (kind === 'edit-user') { setEditing(r); return; }
+    if (kind === 'delete-user') { await deleteUser(r); return; }
     let path = '';
     let body: Record<string, string> = {};
     let reload: Page = 'payments';
@@ -268,7 +296,19 @@ function App() {
       <header className="topbar">
         <button className="icon-btn menu-toggle" onClick={() => setMobileNav(true)} aria-label="Open menu"><Menu size={21} /></button>
         <div className="crumb"><span>AgriFlow</span><b>/</b>{title}</div>
-        <div className="top-actions"><span className="live-status"><i /> Live platform</span><button className="icon-btn" onClick={() => loadPage(page, query)} aria-label="Refresh"><RefreshCw size={17} /></button><span className="admin-avatar">{initials(admin.name)}</span><div className="admin-identity"><b>{admin.name}</b><small>Administrator</small></div><ChevronDown size={15} className="muted-icon" /></div>
+        <div className="top-actions"><span className="live-status"><i /> Live platform</span><button className="icon-btn" onClick={() => loadPage(page, query)} aria-label="Refresh"><RefreshCw size={17} /></button><div className="admin-menu-wrap">
+          <button className="admin-menu-btn" onClick={() => setMenuOpen(o => !o)} aria-haspopup="menu" aria-expanded={menuOpen}>
+            <span className="admin-avatar">{initials(admin.name)}</span>
+            <span className="admin-identity"><b>{admin.name}</b><small>Administrator</small></span>
+            <ChevronDown size={15} className={'muted-icon chev ' + (menuOpen ? 'chev-open' : '')} />
+          </button>
+          {menuOpen && <div className="admin-menu" role="menu">
+            <div className="admin-menu-head"><b>{admin.name}</b><small>{admin.email || admin.username || admin.phone}</small></div>
+            <button role="menuitem" onClick={() => { setMenuOpen(false); loadPage(page, query); }}><RefreshCw size={15} /> Refresh data</button>
+            <button role="menuitem" onClick={() => { setMenuOpen(false); setPage('users'); }}><Users size={15} /> Manage people</button>
+            <button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); logout(); }}><LogOut size={15} /> Sign out</button>
+          </div>}
+        </div></div>
       </header>
 
       <div className="page-wrap">
@@ -280,6 +320,7 @@ function App() {
         {error && <div className="error-banner"><span>{error}</span><button onClick={() => loadPage(page, query)}>Try again</button></div>}
         {page === 'overview' && <OverviewPage data={overview} loading={loading} onNavigate={setPage} />}
         {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} onViewDocument={viewKycDocument} onUserAction={manageUser} onRemoveListing={removeListing} onMoney={moneyAction} />}
+        {editing && <EditUserModal user={editing} onClose={() => setEditing(null)} onSave={saveUser} />}
         <footer className="page-footer"><span>AgriFlow administration</span><span>Operations console <b>•</b> {new Date().getFullYear()}</span></footer>
       </div>
     </main>
@@ -320,6 +361,45 @@ function OverviewPage({ data, loading, onNavigate }: { data: Overview | null; lo
   </div>;
 }
 
+function EditUserModal({ user, onClose, onSave }: { user: Row; onClose: () => void; onSave: (id: string, fields: Record<string, string>) => Promise<void> }) {
+  const [form, setForm] = useState({
+    name: user.name || '', location: user.location || '', phone: user.phone || '',
+    email: user.email || '', username: user.username || '', accountType: user.accountType || 'BOTH', newPassword: '',
+  });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }));
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    const changes: Record<string, string> = {};
+    (['name', 'location', 'phone', 'email', 'username', 'accountType'] as const).forEach(k => {
+      if (form[k] !== (user[k] || (k === 'accountType' ? 'BOTH' : ''))) changes[k] = form[k];
+    });
+    if (form.newPassword) changes.newPassword = form.newPassword;
+    if (!Object.keys(changes).length) { setError('You have not changed anything.'); setBusy(false); return; }
+    try { await onSave(user.id, changes); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Unable to save.'); setBusy(false); }
+  }
+  return <div className="modal-back" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <form className="modal-card" onSubmit={submit} role="dialog" aria-modal="true" aria-label="Edit account">
+      <div className="modal-head"><h2>Edit account</h2><button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={17} /></button></div>
+      <label>Full name<input value={form.name} onChange={set('name')} required /></label>
+      <label>Location<input value={form.location} onChange={set('location')} required /></label>
+      <div className="modal-row">
+        <label>Phone<input value={form.phone} onChange={set('phone')} required /></label>
+        <label>Account type<select value={form.accountType} onChange={set('accountType')}><option value="BOTH">Farmer + Buyer</option><option value="FARMER">Farmer</option><option value="BUYER">Buyer</option></select></label>
+      </div>
+      <div className="modal-row">
+        <label>Email<input type="email" value={form.email} onChange={set('email')} /></label>
+        <label>Username<input value={form.username} onChange={set('username')} /></label>
+      </div>
+      <label>Set a new password <small>(leave empty to keep the current one; signs them out everywhere)</small><input type="text" autoComplete="off" value={form.newPassword} onChange={set('newPassword')} placeholder="At least 8 characters" /></label>
+      {error && <div className="form-error">{error}</div>}
+      <div className="modal-actions"><button type="button" className="secondary-btn" onClick={onClose}>Cancel</button><button className="primary-btn" disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>
+    </form>
+  </div>;
+}
+
 function Status({ value }: { value?: string }) {
   const state = (value || 'unknown').toLowerCase().replace(/_/g, ' ');
   return <span className={'status status-' + state.replace(/\s/g, '-')}>{state}</span>;
@@ -333,7 +413,7 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Verification', render: r => <Status value={r.kycStatus} /> },
       { label: 'Role', render: r => <span className={r.isAdmin ? 'role-admin' : 'role-user'}>{r.isAdmin ? 'Administrator' : r.accountType === 'BUYER' ? 'Buyer' : r.accountType === 'BOTH' ? 'Farmer + Buyer' : 'Farmer'}</span> },
       { label: 'Joined', render: r => date(r.createdAt) },
-      { label: 'Account control', render: r => r.isAdmin ? <span className="role-admin">Protected admin</span> : <button className={r.isSuspended ? 'approve-btn' : 'reject-btn'} onClick={() => onUserAction(r.id, r.isSuspended ? 'reinstate' : 'suspend')}>{r.isSuspended ? 'Reinstate' : 'Suspend'}</button> },
+      { label: 'Account control', render: r => r.isAdmin ? <span className="role-admin">Protected admin</span> : <div style={{ display: 'flex', gap: 6 }}><button className="secondary-btn" style={{ height: 30 }} onClick={() => onMoney('edit-user', r)}>Edit</button><button className={r.isSuspended ? 'approve-btn' : 'reject-btn'} onClick={() => onUserAction(r.id, r.isSuspended ? 'reinstate' : 'suspend')}>{r.isSuspended ? 'Reinstate' : 'Suspend'}</button><button className="reject-btn" onClick={() => onMoney('delete-user', r)}>Delete</button></div> },
     ] },
     listings: { search: 'Search produce, farmer or location', columns: [
       { label: 'Produce', render: r => <div><b>{r.crop}</b><small className="cell-sub">{r.quantity} {r.unit}</small></div> },
