@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import OfferModal from '../components/OfferModal';
 import BrandLogo from '../components/BrandLogo';
 import Avatar from '../components/Avatar';
 import RatingLine from '../components/RatingLine';
@@ -109,6 +110,11 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeSlide, setActiveSlide] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [sortBy, setSortBy] = useState<'newest' | 'low' | 'high'>('newest');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [offerFor, setOfferFor] = useState<{ id: string; crop: string; price: number } | null>(null);
 
   // Unread notification badge: load on open, then refresh every minute.
   useEffect(() => {
@@ -153,18 +159,27 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
 
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
+    const min = Number(minPrice.replace(/[^0-9.]/g, '')) || 0;
+    const max = Number(maxPrice.replace(/[^0-9.]/g, '')) || Infinity;
 
-    return products.filter((item) => {
+    const list = products.filter((item) => {
       const crop = String(item.crop || '').toLowerCase();
       const location = String(item.location || '').toLowerCase();
       const category = String(item.category || '').toLowerCase();
+      const price = Number(item.price) || 0;
       const matchesCategory =
         selectedCategory === 'All' || category === selectedCategory.toLowerCase();
       const matchesSearch =
         !query || crop.includes(query) || location.includes(query);
-      return matchesCategory && matchesSearch;
+      return (
+        matchesCategory && matchesSearch && price >= min && price <= max &&
+        (!verifiedOnly || item.farmer?.verified === true)
+      );
     });
-  }, [products, searchQuery, selectedCategory]);
+    if (sortBy === 'low') return [...list].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+    if (sortBy === 'high') return [...list].sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
+    return list;
+  }, [products, searchQuery, selectedCategory, sortBy, verifiedOnly, minPrice, maxPrice]);
 
   const makeCall = async (phoneNumber?: string) => {
     if (!phoneNumber) {
@@ -188,18 +203,19 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
     }
   };
 
-  const sendOffer = async (productId: string) => {
+  const sendOffer = async (productId: string, amount: number) => {
     try {
       const response = await fetch(`${API_BASE_URL}/products/${productId}/commit`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ buyerId: user.id }),
+        body: JSON.stringify({ amount }),
       });
 
       if (response.ok) {
+        setOfferFor(null);
         showAlert(
           'Offer sent',
-          'The seller has been notified. You can follow their response in your Deals.'
+          'The seller has been notified. You can follow their response and chat with them in your Deals.'
         );
         fetchMarketData();
       } else {
@@ -211,21 +227,8 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
     }
   };
 
-  const handleMakeOffer = (productId: string, crop: string) => {
-    const message =
-      'Send an offer at the listed price for ' +
-      crop +
-      '? The seller can accept or decline. Funds are only held in escrow after the offer is accepted.';
-
-    if (Platform.OS === 'web') {
-      if (window.confirm(message)) sendOffer(productId);
-      return;
-    }
-
-    Alert.alert('Make an offer', message, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Send offer', onPress: () => sendOffer(productId) },
-    ]);
+  const handleMakeOffer = (productId: string, crop: string, price: number) => {
+    setOfferFor({ id: productId, crop, price: Number(price) || 0 });
   };
 
   const renderProduct = ({ item }: { item: any }) => {
@@ -294,7 +297,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.offerButton}
-                onPress={() => handleMakeOffer(item.id, crop)}
+                onPress={() => handleMakeOffer(item.id, crop, item.price)}
                 activeOpacity={0.82}
                 accessibilityRole="button"
               >
@@ -309,6 +312,13 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
 
   return (
     <SafeAreaView style={styles.container}>
+      <OfferModal
+        visible={!!offerFor}
+        crop={offerFor?.crop ?? ''}
+        asking={offerFor?.price ?? 0}
+        onClose={() => setOfferFor(null)}
+        onSubmit={async (amount) => { if (offerFor) await sendOffer(offerFor.id, amount); }}
+      />
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.canvas} />
 
       <FlatList
@@ -410,6 +420,29 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
               )}
             </View>
 
+            <View style={styles.filterBlock}>
+              <View style={styles.filterRow}>
+                {([['newest', 'Newest'], ['low', 'Lowest price'], ['high', 'Highest price']] as const).map(([id, label]) => (
+                  <TouchableOpacity key={id} style={[styles.filterChip, sortBy === id && styles.filterChipOn]} onPress={() => setSortBy(id)} accessibilityRole="button" accessibilityState={{ selected: sortBy === id }}>
+                    <Text style={[styles.filterChipText, sortBy === id && styles.filterChipTextOn]}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+                <TouchableOpacity style={[styles.filterChip, verifiedOnly && styles.filterChipOn]} onPress={() => setVerifiedOnly((v) => !v)} accessibilityRole="button" accessibilityState={{ selected: verifiedOnly }}>
+                  <Text style={[styles.filterChipText, verifiedOnly && styles.filterChipTextOn]}>★ Verified only</Text>
+                </TouchableOpacity>
+              </View>
+              <View style={styles.filterRow}>
+                <TextInput style={styles.priceInput} placeholder="Min ₦" placeholderTextColor={COLORS.muted} keyboardType="numeric" value={minPrice} onChangeText={setMinPrice} accessibilityLabel="Minimum price" />
+                <TextInput style={styles.priceInput} placeholder="Max ₦" placeholderTextColor={COLORS.muted} keyboardType="numeric" value={maxPrice} onChangeText={setMaxPrice} accessibilityLabel="Maximum price" />
+                {(minPrice || maxPrice || verifiedOnly || sortBy !== 'newest') ? (
+                  <TouchableOpacity onPress={() => { setMinPrice(''); setMaxPrice(''); setVerifiedOnly(false); setSortBy('newest'); }}>
+                    <Text style={styles.filterReset}>Reset</Text>
+                  </TouchableOpacity>
+                ) : null}
+                <Text style={styles.filterCount}>{filteredProducts.length} found</Text>
+              </View>
+            </View>
+
             <FlatList
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -499,6 +532,15 @@ const COLORS = {
 };
 
 const styles = StyleSheet.create({
+  filterBlock: { marginTop: 12, marginBottom: 14, gap: 8 },
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  filterChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#D5E0D9', backgroundColor: '#fff' },
+  filterChipOn: { backgroundColor: '#1B4D3E', borderColor: '#1B4D3E' },
+  filterChipText: { fontSize: 12.5, fontWeight: '700', color: '#3F5249' },
+  filterChipTextOn: { color: '#fff' },
+  priceInput: { width: 96, borderWidth: 1, borderColor: '#D5E0D9', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontSize: 13, backgroundColor: '#fff', color: '#12271F' },
+  filterReset: { fontSize: 12.5, fontWeight: '700', color: '#B45309' },
+  filterCount: { marginLeft: 'auto', fontSize: 12, color: '#64748B', fontWeight: '600' },
   container: {
     flex: 1,
     backgroundColor: COLORS.canvas,

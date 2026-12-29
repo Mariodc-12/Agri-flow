@@ -30,6 +30,7 @@ npx prisma migrate resolve --applied 202612290002_token_version_avatar_phone_ver
 npx prisma migrate resolve --applied 202612290003_ratings
 npx prisma migrate resolve --applied 202612290004_payments
 npx prisma migrate resolve --applied 202612290005_batch_a
+npx prisma migrate resolve --applied 202612290006_negotiation_chat
 ```
 
 After that, `npx prisma migrate deploy` applies only new migrations.
@@ -54,3 +55,10 @@ the deal is confirmed automatically `DELIVERY_AUTO_CONFIRM_DAYS` (default 5) day
 or reports a problem. Auto-confirming only queues the payout; an admin still sends the money. Bank-transfer buyers can
 attach a receipt photo (needs the Cloudinary variables). Users can message support from Profile > Help & support; admins
 reply from the Support page. The Terms and Privacy texts are plain-language drafts: have a lawyer review them.
+
+## Negotiation, chat and search
+
+Buyers can offer the asking price or any price from 30% of it up to it. The seller (or, after a counter, the buyer) can
+accept, counter or decline; the person who made the current price can withdraw it. Accepting starts the payment window.
+Each deal has a private buyer/seller chat (500 characters per message, 200 per deal). The marketplace can be sorted by
+price and filtered by price range and verified sellers.

@@ -229,7 +229,7 @@ export class ProductService {
 
   // 1. Buyer places an offer on a product. Product stays AVAILABLE so
   //    multiple buyers can offer; farmer picks who to accept.
-  async createOffer(productId: string, buyerId: string) {
+  async createOffer(productId: string, buyerId: string, proposedAmount?: unknown) {
     await this.assertBuyer(buyerId);
     const product = await this.prisma.product.findUnique({
       where: { id: productId },
@@ -254,35 +254,103 @@ export class ProductService {
       throw new BadRequestException('You already have a pending offer on this product.');
     }
 
-    const serviceFee = product.price * 0.03; // AgriFlow 3% revenue
+    const amount = this.validOfferAmount(proposedAmount, product.price);
+    const serviceFee = amount * 0.03; // AgriFlow 3% revenue
 
     const offer = await this.prisma.transaction.create({
       data: {
         productId,
         buyerId,
         farmerId: product.farmerId,
-        totalAmount: product.price,
+        totalAmount: amount,
         serviceFee,
         status: 'PENDING',
+        offerBy: 'BUYER',
       },
     });
 
     await this.sms.sendSms(
       product.farmer.phone,
-      `AgriFlow: New offer of ₦${product.price.toLocaleString()} received for your ${product.crop}. Open the app to accept or decline.`,
+      `AgriFlow: New offer of ₦${amount.toLocaleString()} received for your ${product.crop}. Open the app to accept, counter or decline.`,
     );
     await this.notifications.create(
       product.farmerId,
-      `New offer of ₦${product.price.toLocaleString()} received for your ${product.crop}.`,
+      `New offer of ₦${amount.toLocaleString()} received for your ${product.crop}.`,
       'OFFER_RECEIVED',
     );
 
     return offer;
   }
 
+  /** An offer is the asking price, or a price between 30% of it and the asking price. */
+  private validOfferAmount(raw: unknown, asking: number): number {
+    if (raw === undefined || raw === null || raw === '') return asking;
+    const n = Math.round(Number(raw) * 100) / 100;
+    if (!Number.isFinite(n) || n <= 0) throw new BadRequestException('Enter a valid price.');
+    if (n > asking) throw new BadRequestException('The price cannot be higher than the asking price.');
+    if (n < asking * 0.3) throw new BadRequestException('That price is too low. Offer at least 30% of the asking price.');
+    return n;
+  }
+
+  /** Whose turn it is: the person who did not make the current price. */
+  private responderId(offer: { buyerId: string; farmerId: string; offerBy: string }) {
+    return offer.offerBy === 'BUYER' ? offer.farmerId : offer.buyerId;
+  }
+
+  async counterOffer(transactionId: string, userId: string, amount: unknown) {
+    const offer = await this.prisma.transaction.findUnique({ where: { id: transactionId }, include: { product: true } });
+    if (!offer) throw new NotFoundException('Offer not found');
+    if (offer.buyerId !== userId && offer.farmerId !== userId) throw new ForbiddenException('You are not a participant in this offer.');
+    if (offer.status !== 'PENDING') throw new BadRequestException('This offer is no longer pending.');
+    if (this.responderId(offer) !== userId) throw new BadRequestException('Wait for the other person to respond to your price.');
+    if (amount === undefined || amount === null || amount === '') throw new BadRequestException('Enter your price.');
+    const price = this.validOfferAmount(amount, offer.product.price);
+    const me = userId === offer.farmerId ? 'FARMER' : 'BUYER';
+    const claimed = await this.prisma.transaction.updateMany({
+      where: { id: transactionId, status: 'PENDING', offerBy: offer.offerBy },
+      data: { totalAmount: price, serviceFee: price * 0.03, offerBy: me },
+    });
+    if (claimed.count !== 1) throw new BadRequestException('This offer just changed. Refresh and try again.');
+    const otherId = me === 'FARMER' ? offer.buyerId : offer.farmerId;
+    await this.notifications.create(
+      otherId,
+      `${me === 'FARMER' ? 'The seller' : 'The buyer'} proposed ₦${price.toLocaleString()} for ${offer.product.crop}. Open Deals to accept, counter or decline.`,
+      'OFFER_COUNTERED',
+    );
+    return this.prisma.transaction.findUnique({ where: { id: transactionId } });
+  }
+
+  async getMessages(transactionId: string, userId: string) {
+    const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId }, select: { buyerId: true, farmerId: true } });
+    if (!deal) throw new NotFoundException('Deal not found.');
+    if (deal.buyerId !== userId && deal.farmerId !== userId) throw new ForbiddenException('This chat is private to the buyer and seller.');
+    return this.prisma.dealMessage.findMany({ where: { transactionId }, orderBy: { createdAt: 'asc' }, take: 200 });
+  }
+
+  async sendMessage(transactionId: string, userId: string, body: unknown) {
+    const text = String(body ?? '').trim();
+    if (!text) throw new BadRequestException('Type a message first.');
+    if (text.length > 500) throw new BadRequestException('Keep messages under 500 characters.');
+    const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId }, include: { product: { select: { crop: true } } } });
+    if (!deal) throw new NotFoundException('Deal not found.');
+    if (deal.buyerId !== userId && deal.farmerId !== userId) throw new ForbiddenException('This chat is private to the buyer and seller.');
+    if (['REJECTED', 'CANCELLED', 'EXPIRED'].includes(deal.status)) throw new BadRequestException('This deal is closed.');
+    const count = await this.prisma.dealMessage.count({ where: { transactionId } });
+    if (count >= 200) throw new BadRequestException('This chat is full. Contact support if you need help.');
+    const recent = await this.prisma.dealMessage.findFirst({
+      where: { transactionId, senderId: userId, createdAt: { gte: new Date(Date.now() - 10 * 60 * 1000) } },
+    });
+    const message = await this.prisma.dealMessage.create({ data: { transactionId, senderId: userId, body: text } });
+    if (!recent) {
+      const otherId = userId === deal.buyerId ? deal.farmerId : deal.buyerId;
+      await this.notifications.create(otherId, `New message about ${deal.product.crop}. Open Deals to read it.`, 'DEAL_MESSAGE');
+    }
+    return message;
+  }
+
   // 2. Farmer accepts an offer: reserves the product pending payment,
   //    and auto-rejects any other pending offers on the same product.
-  async acceptOffer(transactionId: string, farmerId: string) {
+  async acceptOffer(transactionId: string, userId: string) {
     return await this.prisma.$transaction(async (tx) => {
       const offer = await tx.transaction.findUnique({
         where: { id: transactionId },
@@ -290,11 +358,14 @@ export class ProductService {
       });
 
       if (!offer) throw new NotFoundException('Offer not found');
-      if (offer.farmerId !== farmerId) {
+      if (offer.farmerId !== userId && offer.buyerId !== userId) {
         throw new ForbiddenException('You are not authorized to act on this offer.');
       }
       if (offer.status !== 'PENDING') {
         throw new BadRequestException('This offer is no longer pending.');
+      }
+      if (this.responderId(offer) !== userId) {
+        throw new BadRequestException('Wait for the other person to respond to your price.');
       }
       if (offer.product.status !== 'AVAILABLE') {
         throw new BadRequestException('This product has already been committed to another buyer.');
@@ -336,15 +407,24 @@ export class ProductService {
         );
       }
 
-      await this.sms.sendSms(
-        offer.buyer.phone,
-        `AgriFlow: Your offer of ₦${offer.totalAmount.toLocaleString()} was accepted. Payment is not yet enabled in AgriFlow; do not send money outside the app. We will notify you when secure payment is available. This reservation expires in ${Math.round(paymentWindowMs() / 3600000)}h if payment is not completed.`,
-      );
-      await this.notifications.create(
-        offer.buyerId,
-        `Your offer of ₦${offer.totalAmount.toLocaleString()} on ${offer.product.crop} was accepted. AgriFlow payment is not yet enabled; do not send money outside the app.`,
-        'OFFER_ACCEPTED',
-      );
+      const hours = Math.round(paymentWindowMs() / 3600000);
+      if (userId === offer.farmerId) {
+        await this.sms.sendSms(
+          offer.buyer.phone,
+          `AgriFlow: Your offer of ₦${offer.totalAmount.toLocaleString()} was accepted. Open the app to pay securely within ${hours}h. Never send money outside the app.`,
+        );
+        await this.notifications.create(
+          offer.buyerId,
+          `Your offer of ₦${offer.totalAmount.toLocaleString()} on ${offer.product.crop} was accepted. Pay within ${hours}h to secure it. Never send money outside the app.`,
+          'OFFER_ACCEPTED',
+        );
+      } else {
+        await this.notifications.create(
+          offer.farmerId,
+          `The buyer accepted your price of ₦${offer.totalAmount.toLocaleString()} for ${offer.product.crop}. They have ${hours}h to pay; you will be notified when it is secured.`,
+          'OFFER_ACCEPTED',
+        );
+      }
 
       return acceptedOffer;
     });
@@ -352,36 +432,38 @@ export class ProductService {
 
   // 3. Farmer rejects a single offer. Product remains AVAILABLE for
   //    other offers.
-  async rejectOffer(transactionId: string, farmerId: string) {
+  async rejectOffer(transactionId: string, userId: string) {
     const offer = await this.prisma.transaction.findUnique({
       where: { id: transactionId },
-      include: { buyer: true },
+      include: { buyer: true, farmer: true, product: { select: { crop: true } } },
     });
 
     if (!offer) throw new NotFoundException('Offer not found');
-    if (offer.farmerId !== farmerId) {
+    if (offer.farmerId !== userId && offer.buyerId !== userId) {
       throw new ForbiddenException('You are not authorized to act on this offer.');
     }
     if (offer.status !== 'PENDING') {
       throw new BadRequestException('This offer is no longer pending.');
     }
 
-    const rejected = await this.prisma.transaction.update({
-      where: { id: transactionId },
-      data: { status: 'REJECTED' },
+    // The person whose turn it is declines; the person who made the price can withdraw it.
+    const declining = this.responderId(offer) === userId;
+    const claimed = await this.prisma.transaction.updateMany({
+      where: { id: transactionId, status: 'PENDING' },
+      data: { status: declining ? 'REJECTED' : 'CANCELLED' },
     });
+    if (claimed.count !== 1) throw new BadRequestException('This offer is no longer pending.');
 
-    await this.sms.sendSms(
-      offer.buyer.phone,
-      `AgriFlow: Your offer was declined by the seller. Feel free to browse other listings on the marketplace.`,
-    );
-    await this.notifications.create(
-      offer.buyerId,
-      `Your offer was declined by the seller. Feel free to browse other listings.`,
-      'OFFER_REJECTED',
-    );
+    const byFarmer = userId === offer.farmerId;
+    const other = byFarmer ? offer.buyer : offer.farmer;
+    const otherId = byFarmer ? offer.buyerId : offer.farmerId;
+    const text = declining
+      ? `${byFarmer ? 'The seller' : 'The buyer'} declined the offer on ${offer.product.crop}.`
+      : `${byFarmer ? 'The seller' : 'The buyer'} withdrew their price for ${offer.product.crop}.`;
+    await this.sms.sendSms(other.phone, `AgriFlow: ${text}`);
+    await this.notifications.create(otherId, text, 'OFFER_REJECTED');
 
-    return rejected;
+    return this.prisma.transaction.findUnique({ where: { id: transactionId } });
   }
 
 

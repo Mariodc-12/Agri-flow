@@ -48,6 +48,7 @@ model Transaction {
   disputeOpenedAt DateTime?
   disputeResolvedAt DateTime?
   disputeNote String?
+  offerBy String @default("BUYER")
   deliveryExpectedAt DateTime?
   shippedAt DateTime?
   deliveryReminderAt DateTime?
@@ -76,6 +77,15 @@ model Payment {
 
   @@index([transactionId])
   @@index([status, method])
+}
+model DealMessage {
+  id            String   @id @default(uuid())
+  transactionId String
+  senderId      String
+  body          String
+  createdAt     DateTime @default(now())
+
+  @@index([transactionId, createdAt])
 }
 model SupportTicket {
   id         String    @id @default(uuid())
