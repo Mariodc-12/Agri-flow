@@ -6,7 +6,7 @@ import {
   Wallet, X,
 } from 'lucide-react';
 
-type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'verification' | 'audit';
+type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'payments' | 'payouts' | 'disputes' | 'verification' | 'audit';
 type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; accountType?: 'BUYER' | 'FARMER' | 'BOTH'; isAdmin: boolean; isSuspended?: boolean; suspensionReason?: string | null; kycStatus: string; createdAt: string };
 type Row = Record<string, any>;
 type Overview = {
@@ -23,6 +23,9 @@ const nav: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'listings', label: 'Produce listings', icon: Package },
   { id: 'machinery', label: 'Machinery', icon: Tractor },
   { id: 'transactions', label: 'Transactions', icon: CreditCard },
+  { id: 'payments', label: 'Payments', icon: Wallet },
+  { id: 'payouts', label: 'Payouts & refunds', icon: CircleDollarSign },
+  { id: 'disputes', label: 'Disputes', icon: Activity },
   { id: 'verification', label: 'KYC review', icon: ShieldCheck },
   { id: 'audit', label: 'Audit history', icon: FileText },
 ];
@@ -131,7 +134,7 @@ function App() {
         setOverview(data); setLastUpdated(new Date());
       } else {
         const endpoint: Record<Exclude<Page, 'overview'>, string> = {
-          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions', verification: 'verifications', audit: 'audit-logs',
+          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions', payments: 'payments', payouts: 'settlements', disputes: 'disputes', verification: 'verifications', audit: 'audit-logs',
         };
         const data = await request('/admin/' + endpoint[target] + (search ? '?q=' + encodeURIComponent(search) : ''));
         setRows(data); setLastUpdated(new Date());
@@ -182,6 +185,37 @@ function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update verification.');
     }
+  };
+
+  const moneyAction = async (kind: string, r: Row) => {
+    let path = '';
+    let body: Record<string, string> = {};
+    let reload: Page = 'payments';
+    if (kind === 'confirm') {
+      if (!window.confirm('Confirm that ' + money(r.amount) + ' (reference ' + r.reference + ') has arrived in the AgriFlow bank account?')) return;
+      path = '/admin/payments/' + r.id + '/confirm';
+    } else if (kind === 'reject') {
+      const note = window.prompt('Why was this transfer not accepted? (shown to the buyer)');
+      if (!note) return;
+      path = '/admin/payments/' + r.id + '/reject'; body = { note };
+    } else if (kind === 'refunded') {
+      const reference = window.prompt('Refund reference or note (for example the transfer reference):');
+      if (!reference) return;
+      path = '/admin/payments/' + r.id + '/refunded'; body = { reference };
+    } else if (kind === 'settle') {
+      const verb = r.kind === 'REFUND' ? 'refund' : 'payout';
+      const reference = window.prompt('You have sent the ' + verb + ' of ' + money(r.amount) + '. Enter the bank transfer reference:');
+      if (!reference) return;
+      path = '/admin/settlements/' + r.id + '/complete'; body = { reference }; reload = 'payouts';
+    } else if (kind === 'release' || kind === 'refund') {
+      const note = window.prompt(kind === 'release' ? 'Release the money to the farmer. Note explaining the decision:' : 'Refund the buyer. Note explaining the decision:');
+      if (!note) return;
+      path = '/admin/disputes/' + r.id + '/resolve'; body = { decision: kind === 'release' ? 'RELEASE' : 'REFUND', note }; reload = 'disputes';
+    } else return;
+    try {
+      await request(path, token, { method: 'POST', body: JSON.stringify(body) });
+      await loadPage(reload, query);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to complete this action.'); }
   };
 
   const viewKycDocument = async (id: string) => {
@@ -245,7 +279,7 @@ function App() {
 
         {error && <div className="error-banner"><span>{error}</span><button onClick={() => loadPage(page, query)}>Try again</button></div>}
         {page === 'overview' && <OverviewPage data={overview} loading={loading} onNavigate={setPage} />}
-        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} onViewDocument={viewKycDocument} onUserAction={manageUser} onRemoveListing={removeListing} />}
+        {page !== 'overview' && <DataPage page={page} rows={filteredRows} query={query} setQuery={setQuery} loading={loading} onReview={reviewVerification} onViewDocument={viewKycDocument} onUserAction={manageUser} onRemoveListing={removeListing} onMoney={moneyAction} />}
         <footer className="page-footer"><span>AgriFlow administration</span><span>Operations console <b>•</b> {new Date().getFullYear()}</span></footer>
       </div>
     </main>
@@ -291,7 +325,7 @@ function Status({ value }: { value?: string }) {
   return <span className={'status status-' + state.replace(/\s/g, '-')}>{state}</span>;
 }
 
-function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocument, onUserAction, onRemoveListing }: { page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean; onReview: (id: string, action: 'verify' | 'reject') => void; onViewDocument: (id: string) => void; onUserAction: (id: string, action: 'suspend' | 'reinstate') => void; onRemoveListing: (id: string) => void }) {
+function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocument, onUserAction, onRemoveListing, onMoney }: { onMoney: (kind: string, row: Row) => void; page: Page; rows: Row[]; query: string; setQuery: (v: string) => void; loading: boolean; onReview: (id: string, action: 'verify' | 'reject') => void; onViewDocument: (id: string) => void; onUserAction: (id: string, action: 'suspend' | 'reinstate') => void; onRemoveListing: (id: string) => void }) {
   const config: Record<Exclude<Page, 'overview'>, { search: string; columns: { label: string; render: (r: Row) => ReactNode }[] }> = {
     users: { search: 'Search by name, phone, email or location', columns: [
       { label: 'Account', render: r => <div className="table-person"><span className="person-avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.email || r.username || r.phone}</small></span></div> },
@@ -325,6 +359,41 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Entity', render: r => r.entity + ' / ' + String(r.entityId || '').slice(0, 8) },
       { label: 'Details', render: r => r.metadata ? JSON.stringify(r.metadata) : '—' },
       { label: 'Time', render: r => date(r.createdAt) + ' ' + new Date(r.createdAt).toLocaleTimeString('en-NG') },
+    ] },
+    payments: { search: 'Bank transfers to check appear first', columns: [
+      { label: 'Reference', render: r => <div><b>{r.reference}</b><small className="cell-sub">{String(r.method).replace(/_/g, ' ').toLowerCase()}</small></div> },
+      { label: 'Deal', render: r => <div><b>{r.crop || '—'}</b><small className="cell-sub">{r.buyerName || ''} {r.buyerPhone || ''}</small></div> },
+      { label: 'Amount', render: r => money(r.amount) },
+      { label: 'Paid from', render: r => r.senderName || '—' },
+      { label: 'Status', render: r => <Status value={r.status} /> },
+      { label: 'Date', render: r => date(r.createdAt) },
+      { label: 'Action', render: r => r.status === 'PENDING_REVIEW'
+        ? <div style={{ display: 'flex', gap: 6 }}><button className="approve-btn" onClick={() => onMoney('confirm', r)}>Money received</button><button className="reject-btn" onClick={() => onMoney('reject', r)}>Reject</button></div>
+        : (r.status === 'NEEDS_REFUND' || r.status === 'AMOUNT_MISMATCH') ? <button className="reject-btn" onClick={() => onMoney('refunded', r)}>Mark refunded</button>
+        : <span className="cell-sub">{r.note || '—'}</span> },
+    ] },
+    payouts: { search: 'Money AgriFlow still has to send is listed first', columns: [
+      { label: 'Type', render: r => <b>{r.kind === 'REFUND' ? 'Refund to buyer' : 'Payout to farmer'}</b> },
+      { label: 'Deal', render: r => <div><b>{r.crop}</b><small className="cell-sub">{r.id.slice(0, 8)}</small></div> },
+      { label: 'Send', render: r => <b>{money(r.amount)}</b> },
+      { label: 'To', render: r => r.kind === 'REFUND'
+        ? <div><b>{r.buyer?.name}</b><small className="cell-sub">{r.buyer?.phone} (ask the buyer for bank details)</small></div>
+        : r.farmer?.bankAccountNumber
+          ? <div><b>{r.farmer.bankAccountName}</b><small className="cell-sub">{r.farmer.bankName} · {r.farmer.bankAccountNumber}</small></div>
+          : <div><b>{r.farmer?.name}</b><small className="cell-sub">No bank details yet · {r.farmer?.phone}</small></div> },
+      { label: 'Fee kept', render: r => r.kind === 'REFUND' ? '—' : money(r.serviceFee) },
+      { label: 'Status', render: r => <Status value={r.settlementStatus} /> },
+      { label: 'Action', render: r => r.settlementStatus.endsWith('PENDING') ? <button className="approve-btn" onClick={() => onMoney('settle', r)}>Mark as sent</button> : <span className="cell-sub">{r.settlementReference || '—'}</span> },
+    ] },
+    disputes: { search: 'Reported problems on paid deals', columns: [
+      { label: 'Deal', render: r => <div><b>{r.crop}</b><small className="cell-sub">{money(r.amount)}</small></div> },
+      { label: 'Buyer', render: r => <div><b>{r.buyer?.name}</b><small className="cell-sub">{r.buyer?.phone}</small></div> },
+      { label: 'Farmer', render: r => <div><b>{r.farmer?.name}</b><small className="cell-sub">{r.farmer?.phone}</small></div> },
+      { label: 'Problem reported', render: r => r.disputeReason || '—' },
+      { label: 'Status', render: r => <Status value={r.disputeStatus} /> },
+      { label: 'Decision', render: r => r.disputeStatus === 'OPEN'
+        ? <div style={{ display: 'flex', gap: 6 }}><button className="approve-btn" onClick={() => onMoney('release', r)}>Pay farmer</button><button className="reject-btn" onClick={() => onMoney('refund', r)}>Refund buyer</button></div>
+        : <span className="cell-sub">{r.disputeNote || '—'}</span> },
     ] },
     transactions: { search: 'Search crop, buyer, farmer or status', columns: [
       { label: 'Produce', render: r => <div><b>{r.product?.crop || '—'}</b><small className="cell-sub">{r.id.slice(0, 8)}</small></div> },

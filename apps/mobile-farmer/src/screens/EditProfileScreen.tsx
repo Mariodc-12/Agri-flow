@@ -4,6 +4,7 @@ import Avatar from '../components/Avatar';
 import * as ImagePicker from 'expo-image-picker';
 import { uploadAvatar } from '../auth/uploadAvatar';
 import { saveToken } from '../auth/session';
+import BankDetailsForm from '../components/BankDetailsForm';
 import {
   View,
   Text,
@@ -24,11 +25,12 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 interface EditProfileProps {
   user: { id: string; name: string; location: string; phone: string; avatarUrl?: string | null };
   onAvatarChanged: (url: string | null) => void;
+  onBankChanged?: (u: any) => void;
   onSaved: (updated: { name: string; location: string }) => void;
   onCancel: () => void;
 }
 
-export default function EditProfileScreen({ user, onSaved, onCancel, onAvatarChanged }: EditProfileProps) {
+export default function EditProfileScreen({ user, onSaved, onCancel, onAvatarChanged, onBankChanged }: EditProfileProps) {
   const [name, setName] = useState(user.name || '');
   const [location, setLocation] = useState(user.location || '');
   const [loading, setLoading] = useState(false);
@@ -261,6 +263,8 @@ export default function EditProfileScreen({ user, onSaved, onCancel, onAvatarCha
           >
             {pwLoading ? <ActivityIndicator color="white" /> : <Text style={styles.saveButtonText}>Update password</Text>}
           </TouchableOpacity>
+
+          <BankDetailsForm user={user} onSaved={(u) => onBankChanged?.(u)} />
         </View>
         </ScrollView>
       </KeyboardAvoidingView>

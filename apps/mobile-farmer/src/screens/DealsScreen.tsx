@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import BrandLogo from '../components/BrandLogo';
 import RateSeller from '../components/RateSeller';
+import PaymentSheet from '../components/PaymentSheet';
+import ReportProblem from '../components/ReportProblem';
 import { 
   View, 
   Text, 
@@ -57,7 +59,7 @@ export default function DealsScreen({ user }: { user: any }) {
     } else if (tab === 'Awaiting Payment') {
       setFilteredDeals(data.filter((item) => item.status === 'AWAITING_PAYMENT' || item.status === 'LOCKED'));
     } else if (tab === 'Completed') {
-      setFilteredDeals(data.filter((item) => item.status === 'COMPLETED'));
+      setFilteredDeals(data.filter((item) => item.status === 'COMPLETED' || item.status === 'REFUNDED'));
     } else {
       setFilteredDeals(data);
     }
@@ -211,7 +213,9 @@ export default function DealsScreen({ user }: { user: any }) {
       case 'AWAITING_PAYMENT':
         return { bg: '#FEF3C7', text: '#92400E', label: 'Awaiting Payment' };
       case 'LOCKED':
-        return { bg: '#E5EEF6', text: '#315F91', label: 'Payment Verification Required' };
+        return { bg: '#E5EEF6', text: '#315F91', label: '🔒 Paid · held by AgriFlow' };
+      case 'REFUNDED':
+        return { bg: '#F1F5F9', text: '#475569', label: 'Refunded' };
       case 'EXPIRED':
         return { bg: '#F1F5F9', text: '#475569', label: 'Expired' };
       case 'CANCELLED':
@@ -334,7 +338,39 @@ export default function DealsScreen({ user }: { user: any }) {
             </TouchableOpacity>
           )}
 
-          {isBuyer && item.status === 'LOCKED' && item.paymentStatus === 'PAID' && (
+          {isBuyer && item.status === 'AWAITING_PAYMENT' && (
+            <PaymentSheet dealId={item.id} amount={item.totalAmount} paymentStatus={item.paymentStatus} onChanged={fetchDeals} />
+          )}
+          {isFarmer && !isBuyer && item.status === 'AWAITING_PAYMENT' && (
+            <Text style={styles.noteText}>
+              {item.paymentStatus === 'PENDING_CONFIRMATION' ? 'The buyer says they sent a bank transfer. AgriFlow is confirming it.' : 'Waiting for the buyer to pay. Do not deliver until the payment is secured.'}
+            </Text>
+          )}
+          {item.status === 'LOCKED' && item.disputeStatus === 'OPEN' && (
+            <Text style={styles.noteText}>⚠️ A problem was reported on this deal. AgriFlow is reviewing it and your money stays held.</Text>
+          )}
+          {isFarmer && !isBuyer && item.status === 'LOCKED' && item.disputeStatus !== 'OPEN' && (
+            <Text style={styles.noteText}>Payment is secured. Deliver to the buyer. You are paid after they confirm delivery.</Text>
+          )}
+          {isBuyer && item.status === 'LOCKED' && item.paymentStatus === 'PAID' && item.disputeStatus !== 'OPEN' && (
+            <ReportProblem dealId={item.id} onDone={fetchDeals} />
+          )}
+          {!!item.disputeNote && (
+            <Text style={styles.noteText}>AgriFlow decision: {item.disputeNote}</Text>
+          )}
+          {isFarmer && !isBuyer && (item.settlementStatus === 'PAYOUT_PENDING' || item.settlementStatus === 'PAID_OUT') && (
+            <Text style={styles.noteText}>
+              {item.settlementStatus === 'PAID_OUT'
+                ? `Paid out ₦${Math.round(item.totalAmount - item.serviceFee).toLocaleString('en-NG')} to your bank account.`
+                : `Payout of ₦${Math.round(item.totalAmount - item.serviceFee).toLocaleString('en-NG')} is being prepared. Save your bank details in Edit Profile.`}
+            </Text>
+          )}
+          {isBuyer && (item.settlementStatus === 'REFUND_PENDING' || item.settlementStatus === 'REFUNDED') && (
+            <Text style={styles.noteText}>
+              {item.settlementStatus === 'REFUNDED' ? 'Your refund has been sent.' : 'Your refund is being prepared.'}
+            </Text>
+          )}
+          {isBuyer && item.status === 'LOCKED' && item.paymentStatus === 'PAID' && item.disputeStatus !== 'OPEN' && (
             <TouchableOpacity 
               style={styles.completeBtn}
               onPress={() => handleComplete(item.id)}
@@ -438,6 +474,7 @@ export default function DealsScreen({ user }: { user: any }) {
 }
 
 const styles = StyleSheet.create({
+  noteText: { marginTop: 10, fontSize: 12.5, color: '#52665E', fontWeight: '600', lineHeight: 18 },
   container: { 
     flex: 1, 
     backgroundColor: '#F4F7F5' 

@@ -77,6 +77,21 @@ export class FarmerService {
     return toPublicFarmer(updated);
   }
 
+  /** Where AgriFlow sends this user's payout. Identity comes from the JWT, never the body. */
+  async setBankDetails(userId: string, body: any) {
+    const bankName = String(body?.bankName ?? '').trim();
+    const bankAccountName = String(body?.bankAccountName ?? '').trim();
+    const bankAccountNumber = String(body?.bankAccountNumber ?? '').replace(/\s+/g, '');
+    if (!bankName || bankName.length > 80) throw new BadRequestException('Enter your bank name.');
+    if (!bankAccountName || bankAccountName.length > 120) throw new BadRequestException('Enter the account name.');
+    if (!/^\d{10}$/.test(bankAccountNumber)) throw new BadRequestException('Account number must be 10 digits.');
+    const updated = await this.prisma.farmer.update({
+      where: { id: userId },
+      data: { bankName, bankAccountName, bankAccountNumber },
+    });
+    return toPublicFarmer(updated);
+  }
+
   async removeAvatar(userId: string) {
     const updated = await this.prisma.farmer.update({ where: { id: userId }, data: { avatarUrl: null } });
     return toPublicFarmer(updated);

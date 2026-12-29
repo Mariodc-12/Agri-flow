@@ -65,6 +65,11 @@ export class FarmerController {
     return this.farmerService.removeAvatar(userId);
   }
 
+  @Patch('bank')
+  setBank(@CurrentUser() userId: string, @Body() body: any) {
+    return this.farmerService.setBankDetails(userId, body);
+  }
+
   @Patch('password')
   changePassword(@CurrentUser() userId: string, @Body() body: any) {
     return this.auth.changePassword(userId, body);
