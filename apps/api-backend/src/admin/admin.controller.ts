@@ -61,6 +61,16 @@ export class AdminController {
   }
 
 
+  @Patch('users/:id')
+  updateUser(@CurrentUser() adminId: string, @Param('id') id: string, @Body() body: any) {
+    return this.admin.updateUser(adminId, id, body);
+  }
+
+  @Delete('users/:id')
+  deleteUser(@CurrentUser() adminId: string, @Param('id') id: string) {
+    return this.admin.deleteUser(adminId, id);
+  }
+
   @Patch('users/:id/suspend')
   suspendUser(@CurrentUser() adminId: string, @Param('id') id: string, @Body('reason') reason?: string) {
     return this.admin.suspendUser(adminId, id, reason);

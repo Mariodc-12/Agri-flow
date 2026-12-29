@@ -66,3 +66,63 @@ describe('AdminService moderation', () => {
     expect(prisma.adminAuditLog.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe('AdminService account edit and delete', () => {
+  const tx: any = {
+    farmer: { update: jest.fn().mockResolvedValue({ id: 'u1' }), delete: jest.fn() },
+    buyer: { updateMany: jest.fn(), deleteMany: jest.fn() },
+    notification: { deleteMany: jest.fn() },
+    passwordResetToken: { deleteMany: jest.fn() },
+    product: { deleteMany: jest.fn() },
+    equipment: { deleteMany: jest.fn() },
+    phoneVerification: { deleteMany: jest.fn() },
+    adminAuditLog: { create: jest.fn() },
+  };
+  const prisma: any = {
+    farmer: { findUnique: jest.fn() },
+    transaction: { count: jest.fn() },
+    $transaction: jest.fn((fn: any) => fn(tx)),
+  };
+  const service = new AdminService(prisma as unknown as PrismaService);
+  const asAdmin = (target: any) => prisma.farmer.findUnique.mockResolvedValueOnce({ id: 'a1', isAdmin: true }).mockResolvedValueOnce(target);
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it('refuses to delete an account that has deals', async () => {
+    asAdmin({ id: 'u1', isAdmin: false, phone: '1' });
+    prisma.transaction.count.mockResolvedValue(2);
+    await expect(service.deleteUser('a1', 'u1')).rejects.toThrow('deal history');
+    expect(tx.farmer.delete).not.toHaveBeenCalled();
+  });
+
+  it('deletes a clean account and audits it', async () => {
+    asAdmin({ id: 'u1', isAdmin: false, phone: '0801', name: 'T', email: null, username: null });
+    prisma.transaction.count.mockResolvedValue(0);
+    await service.deleteUser('a1', 'u1');
+    expect(tx.farmer.delete).toHaveBeenCalledWith({ where: { id: 'u1' } });
+    expect(tx.adminAuditLog.create).toHaveBeenCalled();
+  });
+
+  it('never deletes administrators or the caller', async () => {
+    prisma.farmer.findUnique.mockResolvedValueOnce({ id: 'a1', isAdmin: true });
+    await expect(service.deleteUser('a1', 'a1')).rejects.toBeInstanceOf(ForbiddenException);
+    asAdmin({ id: 'a2', isAdmin: true });
+    await expect(service.deleteUser('a1', 'a2')).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('edits details, validates them and signs the user out when the password changes', async () => {
+    asAdmin({ id: 'u1', isAdmin: false });
+    await service.updateUser('a1', 'u1', { name: 'New Name', newPassword: 'longenough1' });
+    const data = tx.farmer.update.mock.calls[0][0].data;
+    expect(data.name).toBe('New Name');
+    expect(data.passwordHash).toBeDefined();
+    expect(data.tokenVersion).toEqual({ increment: 1 });
+    asAdmin({ id: 'u1', isAdmin: false });
+    await expect(service.updateUser('a1', 'u1', { phone: 'abc' })).rejects.toThrow('valid phone');
+  });
+
+  it('does not let one admin edit another admin', async () => {
+    asAdmin({ id: 'a2', isAdmin: true });
+    await expect(service.updateUser('a1', 'a2', { name: 'Hacked' })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
