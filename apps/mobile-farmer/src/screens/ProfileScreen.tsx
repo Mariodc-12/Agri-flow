@@ -205,7 +205,7 @@ export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpe
       <View style={styles.header}>
         <BrandLogo />
         <TouchableOpacity style={styles.avatarWrap} onPress={onOpenEditProfile} activeOpacity={0.85} accessibilityLabel="Change profile picture">
-          <Avatar name={user.name} uri={user.avatarUrl} size={88} />
+          <Avatar name={user.name} uri={user.avatarUrl} size={88} verified={user.kycStatus === 'VERIFIED'} />
           <View style={styles.avatarBadge}><Text style={styles.avatarBadgeText}>✎</Text></View>
         </TouchableOpacity>
         <Text style={styles.userName} numberOfLines={2} adjustsFontSizeToFit>

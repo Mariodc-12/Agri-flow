@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 // Tractor photo: Sasu photography, Wikimedia Commons, CC BY-SA 4.0.
+import Avatar from '../components/Avatar';
+import RatingLine from '../components/RatingLine';
 import BrandLogo from '../components/BrandLogo';
 import {
   View,
@@ -201,7 +203,13 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
                 </View>
                 {item.description ? <Text style={styles.equipmentDescription}>{item.description}</Text> : null}
                 <View style={styles.equipmentFooter}>
-                  <Text style={styles.ownerName}>Owner: {item.owner?.name || 'AgriFlow member'}</Text>
+                  <View style={styles.ownerBlock}>
+                    <Avatar name={item.owner?.name} uri={item.owner?.avatarUrl} size={34} color={COLORS.pale} textColor={COLORS.deep} verified={!!item.owner?.verified} />
+                    <View style={{ marginLeft: 9, flex: 1 }}>
+                      <Text style={styles.ownerName} numberOfLines={1}>{item.owner?.name || 'AgriFlow member'}</Text>
+                      <RatingLine avg={item.owner?.ratingAvg} count={item.owner?.ratingCount} />
+                    </View>
+                  </View>
                   <TouchableOpacity
                     style={styles.contactOwnerButton}
                     onPress={() => {
@@ -329,7 +337,8 @@ const styles = StyleSheet.create({
   equipmentUnit: { color: COLORS.secondary, fontSize: 10, fontWeight: '500' },
   equipmentDescription: { color: COLORS.secondary, fontSize: 12, lineHeight: 18, marginTop: 11 },
   equipmentFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14 },
-  ownerName: { color: COLORS.secondary, fontSize: 11, flex: 1 },
+  ownerBlock: { flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0, paddingRight: 8 },
+  ownerName: { color: COLORS.ink, fontSize: 12, fontWeight: '700' },
   contactOwnerButton: { backgroundColor: COLORS.deep, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 7 },
   contactOwnerText: { color: COLORS.white, fontSize: 11, fontWeight: '700' },
   ownerNote: { marginTop: 17, padding: 16, backgroundColor: '#E8F0EA', borderRadius: 11 },

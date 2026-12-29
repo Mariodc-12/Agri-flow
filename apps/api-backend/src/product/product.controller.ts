@@ -68,6 +68,12 @@ export class ProductController {
     return this.productService.completeTransaction(transactionId, buyerId);
   }
 
+  // Buyer rates the seller after confirming delivery (1-5 stars, once per deal)
+  @Post('transactions/:id/rate')
+  async rate(@CurrentUser() buyerId: string, @Param('id') transactionId: string, @Body() body: any) {
+    return this.productService.rateTransaction(transactionId, buyerId, body?.stars, body?.comment);
+  }
+
   // 9. Farmer marks their own AVAILABLE listing as sold (e.g. sold offline)
   @Patch(':id/mark-sold')
   async markSold(

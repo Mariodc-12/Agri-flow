@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import BrandLogo from '../components/BrandLogo';
+import Avatar from '../components/Avatar';
+import RatingLine from '../components/RatingLine';
 import {
   View,
   Text,
@@ -270,14 +272,13 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
 
           <View style={styles.cardFooter}>
             <View style={styles.sellerInfo}>
-              <View style={styles.avatarCircle}>
-                <Text style={styles.avatarText}>
-                  {String(sellerName).trim().charAt(0).toUpperCase() || 'A'}
-                </Text>
+              <View style={{ marginRight: 11 }}>
+                <Avatar name={String(sellerName)} uri={item.farmer?.avatarUrl} size={40} color={COLORS.greenPale} textColor={COLORS.greenDark} verified={!!item.farmer?.verified} />
               </View>
               <View style={styles.sellerCopy}>
                 <Text style={styles.sellerLabel}>Sold by</Text>
                 <Text style={styles.farmerName} numberOfLines={1}>{sellerName}</Text>
+                <RatingLine avg={item.farmer?.ratingAvg} count={item.farmer?.ratingCount} />
               </View>
             </View>
 
@@ -331,7 +332,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
         ListHeaderComponent={
           <View>
             <View style={styles.topBar}>
-              <BrandLogo />
+              <BrandLogo compact />
               <View style={styles.topActions}>
               <TouchableOpacity
                 style={styles.bellButton}
@@ -352,8 +353,9 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
                 onPress={onViewPrices}
                 activeOpacity={0.75}
                 accessibilityRole="button"
+                accessibilityLabel="Market prices"
               >
-                <Text style={styles.pricesButtonText}>Market prices <Text style={styles.pricesArrow}>↗</Text></Text>
+                <Text style={styles.pricesButtonText}>Prices <Text style={styles.pricesArrow}>↗</Text></Text>
               </TouchableOpacity>
               </View>
             </View>
@@ -513,18 +515,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 28,
   },
-  topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0, marginLeft: 12 },
   bellButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bellIcon: { fontSize: 18 },
+  bellIcon: { fontSize: 16 },
   bellBadge: {
     position: 'absolute',
     top: -4,
@@ -568,7 +570,7 @@ const styles = StyleSheet.create({
   },
   pricesButton: {
     paddingVertical: 9,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     borderRadius: 9,
     backgroundColor: COLORS.greenDark,
   },

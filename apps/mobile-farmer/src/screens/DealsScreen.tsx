@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import BrandLogo from '../components/BrandLogo';
+import RateSeller from '../components/RateSeller';
 import { 
   View, 
   Text, 
@@ -341,6 +342,14 @@ export default function DealsScreen({ user }: { user: any }) {
             >
               <Text style={styles.completeBtnText}>Confirm Delivery</Text>
             </TouchableOpacity>
+          )}
+          {isBuyer && item.status === 'COMPLETED' && (
+            <RateSeller dealId={item.id} sellerName={item.farmer?.name} existing={item.myRating ?? null} onRated={fetchDeals} />
+          )}
+          {isFarmer && !isBuyer && item.status === 'COMPLETED' && !!item.myRating && (
+            <Text style={{ marginTop: 10, fontSize: 12, color: '#52665E', fontWeight: '600' }}>
+              The buyer rated you <Text style={{ color: '#E0A800' }}>{'★'.repeat(item.myRating) + '☆'.repeat(5 - item.myRating)}</Text>
+            </Text>
           )}
         </View>
       </View>

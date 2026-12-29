@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SmsService } from '../notifications/sms.service';
 import { NotificationService  } from '../notifications/notification.service';
@@ -42,15 +42,57 @@ export class ProductService {
     });
   }
 
+  /** Verified flag, profile picture and rating summary for a set of sellers. */
+  private async sellerBadges(ids: string[]) {
+    const unique = [...new Set(ids)];
+    const [accounts, ratings] = await Promise.all([
+      this.prisma.farmer.findMany({ where: { id: { in: unique } }, select: { id: true, kycStatus: true, avatarUrl: true } }),
+      this.prisma.rating.groupBy({ by: ['farmerId'], where: { farmerId: { in: unique } }, _avg: { stars: true }, _count: { _all: true } }),
+    ]);
+    const map = new Map<string, { verified: boolean; avatarUrl: string | null; ratingAvg: number | null; ratingCount: number }>();
+    for (const a of accounts) map.set(a.id, { verified: a.kycStatus === 'VERIFIED', avatarUrl: a.avatarUrl ?? null, ratingAvg: null, ratingCount: 0 });
+    for (const r of ratings) {
+      const entry = map.get(r.farmerId);
+      if (entry) {
+        entry.ratingAvg = r._avg.stars === null ? null : Math.round(r._avg.stars * 10) / 10;
+        entry.ratingCount = r._count._all;
+      }
+    }
+    return map;
+  }
+
   async findAll() {
     await this.expiry.sweepIfStale();
-    return this.prisma.product.findMany({
+    const products = await this.prisma.product.findMany({
       where: { status: 'AVAILABLE' },
       include: {
         farmer: { select: { name: true, phone: true, location: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
+    const badges = await this.sellerBadges(products.map((p) => p.farmerId));
+    return products.map((p) => ({ ...p, farmer: { ...p.farmer, ...badges.get(p.farmerId) } }));
+  }
+
+  /** Buyer rates the seller once, after confirming delivery. */
+  async rateTransaction(transactionId: string, buyerId: string, stars: unknown, comment?: unknown) {
+    const value = Number(stars);
+    if (!Number.isInteger(value) || value < 1 || value > 5) throw new BadRequestException('Choose 1 to 5 stars.');
+    const text = typeof comment === 'string' ? comment.trim().slice(0, 300) : '';
+    const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId } });
+    if (!deal) throw new NotFoundException('Transaction not found');
+    if (deal.buyerId !== buyerId) throw new ForbiddenException('Only the buyer can rate this seller.');
+    if (deal.farmerId === buyerId) throw new BadRequestException('You cannot rate yourself.');
+    if (deal.status !== 'COMPLETED') throw new BadRequestException('You can rate a seller after you confirm delivery.');
+    try {
+      await this.prisma.rating.create({
+        data: { transactionId, farmerId: deal.farmerId, buyerId, stars: value, comment: text || null },
+      });
+    } catch (e: any) {
+      if (e?.code === 'P2002') throw new ConflictException('You have already rated this deal.');
+      throw e;
+    }
+    return { ok: true };
   }
 
   async createEquipment(data: any) {
@@ -90,11 +132,13 @@ export class ProductService {
   }
 
   async findAllEquipment() {
-    return this.prisma.equipment.findMany({
+    const items = await this.prisma.equipment.findMany({
       where: { availability: 'AVAILABLE' },
       include: { owner: { select: { name: true, phone: true, location: true } } },
       orderBy: { createdAt: 'desc' },
     });
+    const badges = await this.sellerBadges(items.map((i) => i.ownerId));
+    return items.map((i) => ({ ...i, owner: { ...i.owner, ...badges.get(i.ownerId) } }));
   }
 
   async getMyListings(userId: string) {
@@ -359,7 +403,7 @@ export class ProductService {
 
   async getDeals(userId: string) {
     await this.expiry.sweepIfStale();
-    return this.prisma.transaction.findMany({
+    const deals = await this.prisma.transaction.findMany({
       where: {
         OR: [{ farmerId: userId }, { buyerId: userId }],
       },
@@ -370,6 +414,12 @@ export class ProductService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    const rated = await this.prisma.rating.findMany({
+      where: { transactionId: { in: deals.map((d) => d.id) } },
+      select: { transactionId: true, stars: true },
+    });
+    const byDeal = new Map(rated.map((r) => [r.transactionId, r.stars]));
+    return deals.map((d) => ({ ...d, myRating: byDeal.get(d.id) ?? null }));
   }
 
   async completeTransaction(transactionId: string, buyerId: string) {
