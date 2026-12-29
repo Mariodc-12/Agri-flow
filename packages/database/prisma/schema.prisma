@@ -104,6 +104,18 @@ model PhoneVerification {
   @@index([phone, createdAt])
 }
 
+model Rating {
+  id            String   @id @default(uuid())
+  transactionId String   @unique
+  farmerId      String
+  buyerId       String
+  stars         Int
+  comment       String?
+  createdAt     DateTime @default(now())
+
+  @@index([farmerId])
+}
+
 model Notification {
   id        String   @id @default(uuid())
   farmerId  String

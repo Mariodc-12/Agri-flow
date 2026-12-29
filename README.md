@@ -27,6 +27,7 @@ npx prisma migrate resolve --applied 202612280002_kyc_authenticated_assets
 npx prisma migrate resolve --applied 202612280003_account_types
 npx prisma migrate resolve --applied 202612290001_kyc_encryption_reservation_expiry
 npx prisma migrate resolve --applied 202612290002_token_version_avatar_phone_verification
+npx prisma migrate resolve --applied 202612290003_ratings
 ```
 
 After that, `npx prisma migrate deploy` applies only new migrations.
