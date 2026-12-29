@@ -30,9 +30,11 @@ interface ProfileProps {
   onOpenEditProfile: () => void;
   onOpenNotifications: () => void;
   onOpenKyc: () => void;
+  onOpenDashboard: () => void;
+  onOpenLegal: (kind: 'terms' | 'privacy' | 'help') => void;
 }
 
-export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpenNotifications, onOpenKyc }: ProfileProps) {
+export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpenNotifications, onOpenKyc, onOpenDashboard, onOpenLegal }: ProfileProps) {
   const [myProducts, setMyProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -262,6 +264,12 @@ export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpe
           </TouchableOpacity>
         )}
 
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenDashboard}>
+          <Text style={styles.menuIcon}>📊</Text>
+          <Text style={styles.menuText}>My dashboard</Text>
+          <Text style={styles.menuChevron}>›</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenEditProfile}>
           <Text style={styles.menuIcon}>👤</Text>
           <Text style={styles.menuText}>Edit Profile</Text>
@@ -271,6 +279,24 @@ export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpe
         <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenNotifications}>
           <Text style={styles.menuIcon}>🔔</Text>
           <Text style={styles.menuText}>Notifications</Text>
+          <Text style={styles.menuChevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => onOpenLegal('help')}>
+          <Text style={styles.menuIcon}>💬</Text>
+          <Text style={styles.menuText}>Help & support</Text>
+          <Text style={styles.menuChevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => onOpenLegal('terms')}>
+          <Text style={styles.menuIcon}>📄</Text>
+          <Text style={styles.menuText}>Terms of Use</Text>
+          <Text style={styles.menuChevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => onOpenLegal('privacy')}>
+          <Text style={styles.menuIcon}>🔒</Text>
+          <Text style={styles.menuText}>Privacy Policy</Text>
           <Text style={styles.menuChevron}>›</Text>
         </TouchableOpacity>
 

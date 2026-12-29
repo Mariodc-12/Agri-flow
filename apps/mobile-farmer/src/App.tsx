@@ -21,11 +21,13 @@ import ProfileScreen from './screens/ProfileScreen';
 import DealsScreen from './screens/DealsScreen';
 import PricesScreen from './screens/PricesScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
+import DashboardScreen from './screens/DashboardScreen';
+import LegalScreen, { LegalKind } from './screens/LegalScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 import KycScreen from './screens/KycScreen';
 import { installAuthFetch, loadToken, saveToken, clearToken, setUnauthorizedHandler } from './auth/session';
 
-type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC';
+type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC' | 'DASHBOARD' | 'LEGAL';
 type AuthView = 'REGISTER' | 'LOGIN' | 'FORGOT' | 'RESET';
 
 interface User {
@@ -79,6 +81,7 @@ export default function App() {
   const [currentView, setCurrentView] = useState<ViewState>('MARKET');
   const [user, setUser] = useState<User>({ id: '', name: '', location: '', phone: '' });
   const [notifBack, setNotifBack] = useState<ViewState>('PROFILE');
+  const [legalKind, setLegalKind] = useState<LegalKind | null>(null);
   const userRef = useRef<User>(user);
   const handleLogoutRef = useRef<() => void>(() => {});
 
@@ -267,6 +270,9 @@ export default function App() {
   }
 
   if (!isRegistered) {
+    if (legalKind) {
+      return <LegalScreen kind={legalKind} signedIn={false} onBack={() => setLegalKind(null)} />;
+    }
     if (authView === 'FORGOT') {
       return <ForgotPasswordScreen onBack={() => setAuthView('LOGIN')} />;
     }
@@ -286,6 +292,7 @@ export default function App() {
       <RegisterScreen
         onRegisterSuccess={handleRegister}
         onLoginPress={() => setAuthView('LOGIN')}
+        onOpenLegal={(k) => setLegalKind(k)}
       />
     );
   }
@@ -315,10 +322,16 @@ export default function App() {
             onOpenEditProfile={() => setCurrentView('EDIT_PROFILE')}
             onOpenNotifications={() => { setNotifBack('PROFILE'); setCurrentView('NOTIFICATIONS'); }}
             onOpenKyc={() => setCurrentView('KYC')}
+            onOpenDashboard={() => setCurrentView('DASHBOARD')}
+            onOpenLegal={(k) => { setLegalKind(k); setCurrentView('LEGAL'); }}
           />
         );
       case 'DEALS':
         return <DealsScreen user={user} />;
+      case 'DASHBOARD':
+        return <DashboardScreen onBack={() => setCurrentView('PROFILE')} />;
+      case 'LEGAL':
+        return <LegalScreen kind={legalKind ?? 'help'} signedIn onBack={() => setCurrentView('PROFILE')} />;
       case 'KYC':
         return <KycScreen user={user} onBack={() => setCurrentView('PROFILE')} onUpdated={(f) => updateUser(f)} />;
       case 'EDIT_PROFILE':

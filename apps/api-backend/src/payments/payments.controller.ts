@@ -33,8 +33,14 @@ export class PaymentsController {
 
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post(':transactionId/bank-transfer')
-  bankTransfer(@CurrentUser() userId: string, @Param('transactionId') id: string, @Body('senderName') senderName: string) {
-    return this.payments.submitBankTransfer(id, userId, senderName);
+  bankTransfer(@CurrentUser() userId: string, @Param('transactionId') id: string, @Body('senderName') senderName: string, @Body('receiptPublicId') receiptPublicId?: string) {
+    return this.payments.submitBankTransfer(id, userId, senderName, receiptPublicId);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('receipt-ticket')
+  receiptTicket(@CurrentUser() userId: string) {
+    return this.payments.receiptTicket(userId);
   }
 
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

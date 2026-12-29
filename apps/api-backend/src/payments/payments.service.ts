@@ -10,6 +10,7 @@ import { randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notifications/notification.service';
 import { SmsService } from '../notifications/sms.service';
+import { signedImageTicket, verifiedImageUrl } from './cloudinary';
 import {
   bankTransferDetails,
   CardProvider,
@@ -248,7 +249,11 @@ export class PaymentsService {
     return { bank, amount: deal.totalAmount, pendingReference: pending?.reference ?? null };
   }
 
-  async submitBankTransfer(transactionId: string, buyerId: string, senderName: unknown) {
+  receiptTicket(buyerId: string) {
+    return signedImageTicket('receipts', buyerId);
+  }
+
+  async submitBankTransfer(transactionId: string, buyerId: string, senderName: unknown, receiptPublicId?: unknown) {
     const bank = bankTransferDetails();
     if (!bank) throw new ServiceUnavailableException('Bank transfer is not available yet.');
     const name = String(senderName ?? '').trim();
@@ -263,6 +268,7 @@ export class PaymentsService {
     }
 
     const deal = await this.payableDeal(transactionId, buyerId);
+    const receiptUrl = receiptPublicId ? await verifiedImageUrl('receipts', buyerId, receiptPublicId) : null;
     const reference = newReference();
     await this.prisma.$transaction(async (tx: any) => {
       const moved = await tx.transaction.updateMany({
@@ -271,7 +277,7 @@ export class PaymentsService {
       });
       if (moved.count !== 1) throw new BadRequestException('This deal is not waiting for payment.');
       await tx.payment.create({
-        data: { transactionId, method: 'BANK_TRANSFER', reference, amount: deal.totalAmount, status: 'PENDING_REVIEW', senderName: name },
+        data: { transactionId, method: 'BANK_TRANSFER', reference, amount: deal.totalAmount, status: 'PENDING_REVIEW', senderName: name, receiptUrl },
       });
     });
     await this.notifyAdmins(`Bank transfer ${reference} of ${naira(deal.totalAmount)} for ${deal.product.crop} is waiting for confirmation.`, 'BANK_TRANSFER_PENDING');

@@ -104,4 +104,14 @@ export class ProductController {
   async getActivity(@CurrentUser() adminId: string) {
     return this.productService.getRecentActivity(adminId);
   }
+
+  @Post('transactions/:id/delivery-date')
+  setDeliveryDate(@Param('id') id: string, @CurrentUser() farmerId: string, @Body('date') date: string) {
+    return this.productService.setDeliveryDate(id, farmerId, date);
+  }
+
+  @Post('transactions/:id/mark-delivered')
+  markDelivered(@Param('id') id: string, @CurrentUser() farmerId: string) {
+    return this.productService.markShipped(id, farmerId);
+  }
 }

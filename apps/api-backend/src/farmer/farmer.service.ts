@@ -77,6 +77,44 @@ export class FarmerService {
     return toPublicFarmer(updated);
   }
 
+  /** Numbers for the seller/buyer dashboard. Identity comes from the JWT. */
+  async dashboard(userId: string) {
+    const net = (a: { _sum: { totalAmount: number | null; serviceFee: number | null } }) =>
+      Math.round((a._sum.totalAmount ?? 0) - (a._sum.serviceFee ?? 0));
+    const sold = (settlementStatus: string) =>
+      this.prisma.transaction.aggregate({ where: { farmerId: userId, settlementStatus }, _sum: { totalAmount: true, serviceFee: true } });
+    const [activeListings, pendingOffers, awaitingPayment, inDelivery, completed, paidOut, payoutPending, held, ratings, recent, buyingActive, buyingDone, spent] = await Promise.all([
+      this.prisma.product.count({ where: { farmerId: userId, status: 'AVAILABLE' } }),
+      this.prisma.transaction.count({ where: { farmerId: userId, status: 'PENDING' } }),
+      this.prisma.transaction.count({ where: { farmerId: userId, status: 'AWAITING_PAYMENT' } }),
+      this.prisma.transaction.count({ where: { farmerId: userId, status: 'LOCKED' } }),
+      this.prisma.transaction.count({ where: { farmerId: userId, status: 'COMPLETED' } }),
+      sold('PAID_OUT'),
+      sold('PAYOUT_PENDING'),
+      this.prisma.transaction.aggregate({ where: { farmerId: userId, status: 'LOCKED', paymentStatus: 'PAID' }, _sum: { totalAmount: true, serviceFee: true } }),
+      this.prisma.rating.aggregate({ where: { farmerId: userId }, _avg: { stars: true }, _count: { stars: true } }),
+      this.prisma.transaction.findMany({
+        where: { farmerId: userId, status: 'COMPLETED' },
+        orderBy: { createdAt: 'desc' },
+        take: 5,
+        select: { id: true, totalAmount: true, serviceFee: true, createdAt: true, settlementStatus: true, product: { select: { crop: true } } },
+      }),
+      this.prisma.transaction.count({ where: { buyerId: userId, status: { in: ['PENDING', 'AWAITING_PAYMENT', 'LOCKED'] } } }),
+      this.prisma.transaction.count({ where: { buyerId: userId, status: 'COMPLETED' } }),
+      this.prisma.transaction.aggregate({ where: { buyerId: userId, status: { in: ['LOCKED', 'COMPLETED'] }, paymentStatus: 'PAID' }, _sum: { totalAmount: true } }),
+    ]);
+    return {
+      selling: {
+        activeListings, pendingOffers, awaitingPayment, inDelivery, completedSales: completed,
+        paidOut: net(paidOut), payoutPending: net(payoutPending), heldInEscrow: net(held),
+        ratingAvg: ratings._avg.stars ? Math.round(ratings._avg.stars * 10) / 10 : null,
+        ratingCount: ratings._count.stars,
+        recentSales: recent.map((r) => ({ id: r.id, crop: r.product.crop, amount: Math.round(r.totalAmount - r.serviceFee), date: r.createdAt, paidOut: r.settlementStatus === 'PAID_OUT' })),
+      },
+      buying: { active: buyingActive, completed: buyingDone, totalSpent: Math.round(spent._sum.totalAmount ?? 0) },
+    };
+  }
+
   /** Where AgriFlow sends this user's payout. Identity comes from the JWT, never the body. */
   async setBankDetails(userId: string, body: any) {
     const bankName = String(body?.bankName ?? '').trim();
