@@ -28,6 +28,20 @@ npx prisma migrate resolve --applied 202612280003_account_types
 npx prisma migrate resolve --applied 202612290001_kyc_encryption_reservation_expiry
 npx prisma migrate resolve --applied 202612290002_token_version_avatar_phone_verification
 npx prisma migrate resolve --applied 202612290003_ratings
+npx prisma migrate resolve --applied 202612290004_payments
 ```
 
 After that, `npx prisma migrate deploy` applies only new migrations.
+
+
+## Payments and escrow
+
+Buyers pay after the farmer accepts an offer. Three methods, each active only when configured (see `.env.example`):
+Paystack, Flutterwave (card/bank checkout, confirmed server-side via the provider API and webhooks) and manual bank
+transfer (an admin confirms the money arrived in the Payments page of the admin portal).
+
+Flow: AWAITING_PAYMENT, then LOCKED (paid, held), then the buyer confirms delivery (COMPLETED, payout pending) and an
+admin sends the farmer their payout (total minus the 3% fee) and marks it sent in Payouts & refunds. If the buyer
+reports a problem, the deal is frozen until an admin resolves the dispute (pay the farmer or refund the buyer).
+Money that arrives for a deal that has already closed, or with the wrong amount, is flagged in Payments for a refund.
+Payouts and refunds are manual for now.

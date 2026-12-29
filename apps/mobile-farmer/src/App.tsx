@@ -40,6 +40,9 @@ interface User {
   kycStatus?: string;
   kycNote?: string | null;
   avatarUrl?: string | null;
+  bankName?: string | null;
+  bankAccountName?: string | null;
+  bankAccountNumber?: string | null;
 }
 
 const STORAGE_KEY = '@agriflow_user';
@@ -105,6 +108,16 @@ export default function App() {
           if (parsedUser.id && parsedUser.phone) {
             setUser(parsedUser);
             setIsRegistered(true);
+            // Back from Paystack/Flutterwave checkout (web): ask the server to confirm, then show Deals.
+            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+              const q = new URLSearchParams(window.location.search);
+              const ref = q.get('reference') || q.get('tx_ref');
+              if (ref && /^AGF-[A-F0-9]+$/.test(ref)) {
+                window.history.replaceState({}, '', window.location.pathname);
+                setCurrentView('DEALS');
+                fetch(`${API_URL}/payments/verify/${encodeURIComponent(ref)}`, { method: 'POST' }).catch(() => {});
+              }
+            }
             // Refresh KYC status / profile in the background
             fetch(`${API_URL}/farmer/${parsedUser.id}`)
               .then((r) => (r.ok ? r.json() : null))
@@ -152,6 +165,9 @@ export default function App() {
     kycStatus: d.kycStatus ?? 'UNVERIFIED',
     kycNote: d.kycNote ?? null,
     avatarUrl: d.avatarUrl ?? null,
+    bankName: d.bankName ?? null,
+    bankAccountName: d.bankAccountName ?? null,
+    bankAccountNumber: d.bankAccountNumber ?? null,
   });
 
   const updateUser = async (fields: Partial<User>) => {
@@ -310,6 +326,7 @@ export default function App() {
           <EditProfileScreen
             user={user}
             onAvatarChanged={(url) => updateUser({ avatarUrl: url })}
+            onBankChanged={(u) => updateUser({ bankName: u.bankName, bankAccountName: u.bankAccountName, bankAccountNumber: u.bankAccountNumber })}
             onCancel={() => setCurrentView('PROFILE')}
             onSaved={async (updated) => {
               await updateUser(updated);

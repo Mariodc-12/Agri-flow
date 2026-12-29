@@ -434,30 +434,42 @@ export class ProductService {
       throw new ForbiddenException('Only the buyer can confirm delivery.');
     }
     if (transaction.paymentStatus !== 'PAID') {
-      throw new BadRequestException('This deal cannot be completed because AgriFlow has not confirmed payment. Secure payments are not enabled yet.');
+      throw new BadRequestException('This deal cannot be completed because AgriFlow has not confirmed payment.');
+    }
+    if (transaction.disputeStatus === 'OPEN') {
+      throw new BadRequestException('This deal has an open dispute. AgriFlow will resolve it first.');
     }
     if (transaction.status !== 'LOCKED') {
       throw new BadRequestException('Only paid, locked deals can be completed.');
     }
 
-    const updated = await this.prisma.transaction.update({
+    // Guarded so a dispute opened a moment ago, or a double tap, cannot slip through.
+    const claimed = await this.prisma.transaction.updateMany({
+      where: { id: transactionId, status: 'LOCKED', paymentStatus: 'PAID', disputeStatus: 'NONE' },
+      data: { status: 'COMPLETED', settlementStatus: 'PAYOUT_PENDING' },
+    });
+    if (claimed.count !== 1) {
+      throw new BadRequestException('This deal can no longer be completed.');
+    }
+    const updated = await this.prisma.transaction.findUnique({
       where: { id: transactionId },
-      data: { status: 'COMPLETED' },
       include: { farmer: true, product: true },
     });
+    if (!updated) throw new NotFoundException('Transaction not found');
 
     await this.prisma.product.update({
       where: { id: transaction.productId },
       data: { status: 'SOLD' },
     });
 
+    const payout = Math.round(updated.totalAmount - updated.serviceFee).toLocaleString('en-NG');
     await this.sms.sendSms(
       updated.farmer.phone,
-      `AgriFlow: Delivery was confirmed. AgriFlow settlement is not enabled yet; no funds were released by this action.`,
+      `AgriFlow: Delivery was confirmed. Your payout of ₦${payout} is being prepared.`,
     );
     await this.notifications.create(
       updated.farmerId,
-      `Delivery confirmed for ${updated.product.crop}. AgriFlow settlement is not enabled yet; no funds were released by this action.`,
+      `Delivery confirmed for ${updated.product.crop}. Your payout of ₦${payout} is being prepared. Make sure your bank details are saved in your profile.`,
       'DELIVERY_COMPLETED',
     );
 

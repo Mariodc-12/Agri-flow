@@ -39,6 +39,15 @@ model Transaction {
   paymentReference String? @unique
   paymentPaidAt DateTime?
   paymentDueAt DateTime?
+  paymentMethod String?
+  settlementStatus String @default("NONE")
+  settlementReference String?
+  settledAt DateTime?
+  disputeStatus String @default("NONE")
+  disputeReason String?
+  disputeOpenedAt DateTime?
+  disputeResolvedAt DateTime?
+  disputeNote String?
   createdAt   DateTime @default(now())
   productId   String
   farmerId    String
@@ -46,6 +55,23 @@ model Transaction {
   buyer       Buyer    @relation(fields: [buyerId], references: [id])
   farmer      Farmer   @relation(fields: [farmerId], references: [id])
   product     Product  @relation(fields: [productId], references: [id])
+}
+model Payment {
+  id            String    @id @default(uuid())
+  transactionId String
+  method        String
+  reference     String    @unique
+  amount        Float
+  status        String    @default("INITIATED")
+  senderName    String?
+  providerRef   String?
+  confirmedBy   String?
+  confirmedAt   DateTime?
+  note          String?
+  createdAt     DateTime  @default(now())
+
+  @@index([transactionId])
+  @@index([status, method])
 }
 model MarketPrice {
   id        String   @id @default(uuid())
@@ -69,6 +95,9 @@ model Farmer {
   suspensionReason String?
   email        String?       @unique
   username     String?       @unique
+  bankName     String?
+  bankAccountNumber String?
+  bankAccountName   String?
   passwordHash String?
   kycStatus    String        @default("UNVERIFIED")
   kycIdType    String?
