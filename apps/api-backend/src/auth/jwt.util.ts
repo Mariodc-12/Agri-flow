@@ -8,10 +8,10 @@ function secret(): string {
   return s;
 }
 
-export function signToken(userId: string): string {
-  return jwt.sign({ sub: userId }, secret(), { expiresIn: '30d' });
+export function signToken(userId: string, tokenVersion = 0): string {
+  return jwt.sign({ sub: userId, tv: tokenVersion }, secret(), { expiresIn: '30d' });
 }
 
-export function verifyToken(token: string): { sub: string } {
-  return jwt.verify(token, secret()) as { sub: string };
+export function verifyToken(token: string): { sub: string; tv?: number } {
+  return jwt.verify(token, secret()) as { sub: string; tv?: number };
 }

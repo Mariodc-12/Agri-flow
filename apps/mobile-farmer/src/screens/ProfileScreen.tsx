@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import Avatar from '../components/Avatar';
 import BrandLogo from '../components/BrandLogo';
 import { 
   View, 
@@ -24,7 +25,7 @@ declare const process: {
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
 interface ProfileProps {
-  user: { id: string; name: string; location: string; phone?: string; isAdmin?: boolean; kycStatus?: string };
+  user: { id: string; name: string; location: string; phone?: string; isAdmin?: boolean; kycStatus?: string; avatarUrl?: string | null };
   onLogout: () => void;
   onOpenEditProfile: () => void;
   onOpenNotifications: () => void;
@@ -203,9 +204,10 @@ export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpe
       {/* Header Profile Hero */}
       <View style={styles.header}>
         <BrandLogo />
-        <View style={styles.avatarPlaceholder}>
-          <Text style={styles.avatarText}>{user.name ? user.name.charAt(0).toUpperCase() : 'A'}</Text>
-        </View>
+        <TouchableOpacity style={styles.avatarWrap} onPress={onOpenEditProfile} activeOpacity={0.85} accessibilityLabel="Change profile picture">
+          <Avatar name={user.name} uri={user.avatarUrl} size={88} />
+          <View style={styles.avatarBadge}><Text style={styles.avatarBadgeText}>✎</Text></View>
+        </TouchableOpacity>
         <Text style={styles.userName} numberOfLines={2} adjustsFontSizeToFit>
           {user.name?.trim() || 'AgriFlow Farmer'}
         </Text>
@@ -346,6 +348,9 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
   },
+  avatarWrap: { alignSelf: 'center', marginTop: 18, marginBottom: 12 },
+  avatarBadge: { position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DCE6E0' },
+  avatarBadgeText: { fontSize: 14, color: '#236B4C' },
   avatarPlaceholder: {
     width: 88,
     height: 88,

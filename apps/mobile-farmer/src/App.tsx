@@ -39,6 +39,7 @@ interface User {
   accountType?: 'BUYER' | 'FARMER' | 'BOTH';
   kycStatus?: string;
   kycNote?: string | null;
+  avatarUrl?: string | null;
 }
 
 const STORAGE_KEY = '@agriflow_user';
@@ -74,6 +75,7 @@ export default function App() {
   const [resetToken, setResetToken] = useState('');
   const [currentView, setCurrentView] = useState<ViewState>('MARKET');
   const [user, setUser] = useState<User>({ id: '', name: '', location: '', phone: '' });
+  const [notifBack, setNotifBack] = useState<ViewState>('PROFILE');
   const userRef = useRef<User>(user);
   const handleLogoutRef = useRef<() => void>(() => {});
 
@@ -149,6 +151,7 @@ export default function App() {
     accountType: d.accountType ?? 'FARMER',
     kycStatus: d.kycStatus ?? 'UNVERIFIED',
     kycNote: d.kycNote ?? null,
+    avatarUrl: d.avatarUrl ?? null,
   });
 
   const updateUser = async (fields: Partial<User>) => {
@@ -274,7 +277,7 @@ export default function App() {
   const renderScreen = () => {
     switch (currentView) {
       case 'MARKET':
-        return <MarketWatch user={user} onViewPrices={() => setCurrentView('PRICES')} />;
+        return <MarketWatch user={user} onViewPrices={() => setCurrentView('PRICES')} onOpenNotifications={() => { setNotifBack('MARKET'); setCurrentView('NOTIFICATIONS'); }} />;
       case 'MACHINERY':
         return <MachineryScreen user={user} />;
       case 'PRICES':
@@ -294,7 +297,7 @@ export default function App() {
             user={user}
             onLogout={handleLogout}
             onOpenEditProfile={() => setCurrentView('EDIT_PROFILE')}
-            onOpenNotifications={() => setCurrentView('NOTIFICATIONS')}
+            onOpenNotifications={() => { setNotifBack('PROFILE'); setCurrentView('NOTIFICATIONS'); }}
             onOpenKyc={() => setCurrentView('KYC')}
           />
         );
@@ -306,6 +309,7 @@ export default function App() {
         return (
           <EditProfileScreen
             user={user}
+            onAvatarChanged={(url) => updateUser({ avatarUrl: url })}
             onCancel={() => setCurrentView('PROFILE')}
             onSaved={async (updated) => {
               await updateUser(updated);
@@ -314,7 +318,7 @@ export default function App() {
           />
         );
       case 'NOTIFICATIONS':
-        return <NotificationsScreen user={user} onBack={() => setCurrentView('PROFILE')} />;
+        return <NotificationsScreen user={user} onBack={() => setCurrentView(notifBack)} />;
     }
   };
 

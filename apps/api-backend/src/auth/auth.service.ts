@@ -9,6 +9,7 @@ import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { signToken } from './jwt.util';
+import { PhoneVerificationService } from './phone-verification.service';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const USERNAME_RE = /^[a-z0-9_.]{3,30}$/;
@@ -26,7 +27,7 @@ export function toPublicFarmer(f: any) {
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private phoneVerification: PhoneVerificationService) {}
 
   async requireAdmin(userId: string) {
     const user = await this.prisma.farmer.findUnique({ where: { id: userId } });
@@ -55,6 +56,7 @@ export class AuthService {
     }
     if (password.length < 8) throw new BadRequestException('Password must be at least 8 characters.');
 
+    const phoneVerified = await this.phoneVerification.consumeIfRequired(phone, body?.phoneCode);
     const passwordHash = await bcrypt.hash(password, 10);
 
     // One-time upgrade for accounts created before passwords existed:
@@ -67,14 +69,14 @@ export class AuthService {
         }
         const claimed = await this.prisma.farmer.update({
           where: { id: legacy.id },
-          data: { name, location, email, username, passwordHash, accountType },
+          data: { name, location, email, username, passwordHash, accountType, ...(phoneVerified ? { phoneVerifiedAt: new Date() } : {}) },
         });
-        return { token: signToken(claimed.id), user: toPublicFarmer(claimed) };
+        return { token: signToken(claimed.id, claimed.tokenVersion), user: toPublicFarmer(claimed) };
       }
       const created = await this.prisma.farmer.create({
-        data: { name, location, phone, email, username, passwordHash, accountType },
+        data: { name, location, phone, email, username, passwordHash, accountType, ...(phoneVerified ? { phoneVerifiedAt: new Date() } : {}) },
       });
-      return { token: signToken(created.id), user: toPublicFarmer(created) };
+      return { token: signToken(created.id, created.tokenVersion), user: toPublicFarmer(created) };
     } catch (e: any) {
       if (e?.code === 'P2002') {
         throw new ConflictException('That email, username or phone number is already in use.');
@@ -95,7 +97,7 @@ export class AuthService {
     if (!user || !user.passwordHash || !ok || user.isSuspended) {
       throw new UnauthorizedException('Incorrect email/username or password.');
     }
-    return { token: signToken(user.id), user: toPublicFarmer(user) };
+    return { token: signToken(user.id, user.tokenVersion), user: toPublicFarmer(user) };
   }
 
   async loginAdmin(body: any) {
@@ -110,7 +112,7 @@ export class AuthService {
     if (!user || !user.passwordHash || !ok || !user.isAdmin || user.isSuspended) {
       throw new UnauthorizedException('Invalid administrator credentials.');
     }
-    return { token: signToken(user.id), user: toPublicFarmer(user) };
+    return { token: signToken(user.id, user.tokenVersion), user: toPublicFarmer(user) };
   }
 
 
@@ -182,7 +184,7 @@ export class AuthService {
       if (claimed.count !== 1) throw new BadRequestException('This reset link is invalid or expired.');
       await tx.farmer.update({
         where: { id: reset.farmerId },
-        data: { passwordHash: newHash },
+        data: { passwordHash: newHash, tokenVersion: { increment: 1 } },
       });
       await tx.passwordResetToken.deleteMany({
         where: { farmerId: reset.farmerId, id: { not: reset.id } },
@@ -199,13 +201,15 @@ export class AuthService {
     if (!user?.passwordHash || !(await bcrypt.compare(current, user.passwordHash))) {
       throw new UnauthorizedException('Current password is incorrect.');
     }
-    await this.prisma.$transaction(async (tx) => {
-      await tx.farmer.update({
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const u = await tx.farmer.update({
         where: { id: userId },
-        data: { passwordHash: await bcrypt.hash(next, 12) },
+        data: { passwordHash: await bcrypt.hash(next, 12), tokenVersion: { increment: 1 } },
       });
       await tx.passwordResetToken.deleteMany({ where: { farmerId: userId } });
+      return u;
     });
-    return { ok: true };
+    // Every other device is signed out; hand this device a fresh token so it stays signed in.
+    return { ok: true, token: signToken(updated.id, updated.tokenVersion) };
   }
 }

@@ -20,6 +20,7 @@ export interface RegisterData {
   username: string;
   password: string;
   accountType: 'BUYER' | 'FARMER' | 'BOTH';
+  phoneCode?: string;
 }
 
 interface RegisterProps {
@@ -36,6 +37,8 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
   const [password, setPassword] = useState('');
   const [accountType, setAccountType] = useState<'BUYER' | 'FARMER' | 'BOTH' | ''>('');
   const [loading, setLoading] = useState(false);
+  const [codeStep, setCodeStep] = useState(false);
+  const [code, setCode] = useState('');
 
   const handleRegisterPress = async () => {
     if (!accountType || !name.trim() || !location.trim() || !phone.trim() || !email.trim() || !username.trim() || !password) {
@@ -48,6 +51,27 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
     }
     setLoading(true);
     try {
+      // Phone check: ask the server to text a code (it answers required:false while the check is off).
+      if (!codeStep) {
+        const res = await fetch(`${process.env.EXPO_PUBLIC_API_URL}/farmer/phone/send-code`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: phone.trim() }),
+        });
+        const info = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(typeof info.message === 'string' ? info.message : 'Could not send a verification code.');
+          return;
+        }
+        if (info.required) {
+          setCodeStep(true);
+          alert('We sent a 6-digit code to your phone. Enter it below, then tap Join AgriFlow again.');
+          return;
+        }
+      } else if (!/^\d{6}$/.test(code.trim())) {
+        alert('Enter the 6-digit code we sent to your phone.');
+        return;
+      }
       await onRegisterSuccess({
         name: name.trim(),
         location: location.trim(),
@@ -56,6 +80,7 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
         username: username.trim(),
         password,
         accountType,
+        ...(codeStep ? { phoneCode: code.trim() } : {}),
       });
     } finally {
       setLoading(false);
@@ -129,9 +154,27 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
                 placeholderTextColor="#94A3B8"
                 keyboardType="phone-pad"
                 value={phone} 
-                onChangeText={setPhone} 
+                onChangeText={(v) => { setPhone(v); if (codeStep) { setCodeStep(false); setCode(''); } }} 
               />
             </View>
+
+            {codeStep && (
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>Verification code</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="6-digit code"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  value={code}
+                  onChangeText={setCode}
+                />
+                <TouchableOpacity onPress={() => { setCodeStep(false); setCode(''); }} disabled={loading}>
+                  <Text style={{ color: '#236B4C', fontWeight: '700', fontSize: 12, marginTop: 8 }}>Send a new code</Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Email</Text>

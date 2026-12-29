@@ -3,12 +3,17 @@ dotenv.config();
 
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { initSentry, SentryExceptionFilter } from './sentry';
+import { HttpAdapterHost } from '@nestjs/core';
 
 async function bootstrap() {
+  initSentry();
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
     throw new Error('JWT_SECRET must be set (at least 16 characters).');
   }
   const app = await NestFactory.create(AppModule);
+
+  app.useGlobalFilters(new SentryExceptionFilter(app.get(HttpAdapterHost).httpAdapter));
 
   // Render sits behind a proxy: trust it so rate limiting sees real client IPs.
   (app as any).set('trust proxy', 1);
