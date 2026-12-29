@@ -1,6 +1,7 @@
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { FarmerService } from './farmer.service';
+import { PhoneVerificationService } from '../auth/phone-verification.service';
 import { AuthService } from '../auth/auth.service';
 import { Public } from '../auth/public.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -10,6 +11,7 @@ export class FarmerController {
   constructor(
     private readonly farmerService: FarmerService,
     private readonly auth: AuthService,
+    private readonly phoneVerification: PhoneVerificationService,
   ) {}
 
   @Public()
@@ -38,6 +40,29 @@ export class FarmerController {
   @Post('password/reset')
   resetPassword(@Body() body: any) {
     return this.auth.resetPassword(body);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('phone/send-code')
+  sendPhoneCode(@Body('phone') phone: string) {
+    return this.phoneVerification.sendCode(phone);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('avatar/upload-ticket')
+  createAvatarUploadTicket(@CurrentUser() userId: string) {
+    return this.farmerService.createAvatarUploadTicket(userId);
+  }
+
+  @Patch('avatar')
+  setAvatar(@CurrentUser() userId: string, @Body('publicId') publicId: string) {
+    return this.farmerService.setAvatar(userId, publicId);
+  }
+
+  @Delete('avatar')
+  removeAvatar(@CurrentUser() userId: string) {
+    return this.farmerService.removeAvatar(userId);
   }
 
   @Patch('password')

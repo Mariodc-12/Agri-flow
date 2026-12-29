@@ -23,6 +23,7 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 interface MarketWatchProps {
   user: { id: string; name: string };
   onViewPrices: () => void;
+  onOpenNotifications: () => void;
 }
 
 const CATEGORIES = [
@@ -98,13 +99,30 @@ function ListingImage({ uri, crop }: { uri?: string; crop: string }) {
   );
 }
 
-export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
+export default function MarketWatch({ user, onViewPrices, onOpenNotifications }: MarketWatchProps) {
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeSlide, setActiveSlide] = useState(0);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Unread notification badge: load on open, then refresh every minute.
+  useEffect(() => {
+    let cancelled = false;
+    const loadUnread = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/notifications/${user.id}/unread-count`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setUnreadCount(Number(data.count) || 0);
+      } catch {}
+    };
+    loadUnread();
+    const t = setInterval(loadUnread, 60_000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [user.id]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -314,6 +332,21 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
           <View>
             <View style={styles.topBar}>
               <BrandLogo />
+              <View style={styles.topActions}>
+              <TouchableOpacity
+                style={styles.bellButton}
+                onPress={onOpenNotifications}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+              >
+                <Text style={styles.bellIcon}>🔔</Text>
+                {unreadCount > 0 && (
+                  <View style={styles.bellBadge}>
+                    <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                  </View>
+                )}
+              </TouchableOpacity>
               <TouchableOpacity
                 style={styles.pricesButton}
                 onPress={onViewPrices}
@@ -322,6 +355,7 @@ export default function MarketWatch({ user, onViewPrices }: MarketWatchProps) {
               >
                 <Text style={styles.pricesButtonText}>Market prices <Text style={styles.pricesArrow}>↗</Text></Text>
               </TouchableOpacity>
+              </View>
             </View>
 
             <ImageBackground
@@ -479,6 +513,33 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 28,
   },
+  topActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bellButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellIcon: { fontSize: 18 },
+  bellBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: '#DC2626',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellBadgeText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
   brandLockup: {
     flexDirection: 'row',
     alignItems: 'center',

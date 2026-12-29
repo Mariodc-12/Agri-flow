@@ -40,6 +40,48 @@ export class FarmerService {
     return toPublicFarmer(updated);
   }
 
+  // --- Profile picture (public Cloudinary delivery; avatars are not sensitive) ---
+  async createAvatarUploadTicket(userId: string) {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    if (!cloudName || !apiKey || !apiSecret) throw new ServiceUnavailableException('Profile pictures are not configured yet.');
+    const timestamp = Math.floor(Date.now() / 1000);
+    const publicId = `avatars/${userId}/${randomUUID()}`;
+    const signature = createHash('sha1')
+      .update(`overwrite=false&public_id=${publicId}&timestamp=${timestamp}` + apiSecret)
+      .digest('hex');
+    return { cloudName, apiKey, timestamp, publicId, overwrite: false, signature };
+  }
+
+  async setAvatar(userId: string, publicId: string) {
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    if (!cloudName || !apiKey || !apiSecret) throw new ServiceUnavailableException('Profile pictures are not configured yet.');
+    publicId = String(publicId ?? '');
+    if (!publicId.startsWith(`avatars/${userId}/`) || publicId.length > 200) {
+      throw new BadRequestException('That picture does not belong to this account.');
+    }
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${cloudName}/resources/image/upload/${encodeURIComponent(publicId)}`,
+      { headers: { Authorization: 'Basic ' + Buffer.from(`${apiKey}:${apiSecret}`).toString('base64') } },
+    );
+    if (!response.ok) throw new BadRequestException('Upload not found. Please try again.');
+    const asset: any = await response.json();
+    if (asset.resource_type !== 'image' || asset.type !== 'upload' || !/^(jpe?g|png|webp)$/i.test(String(asset.format)) || Number(asset.bytes) > 8 * 1024 * 1024) {
+      throw new BadRequestException('Use a JPG, PNG or WebP picture under 8 MB.');
+    }
+    const avatarUrl = `https://res.cloudinary.com/${cloudName}/image/upload/c_fill,g_face,w_256,h_256,f_auto,q_auto/${publicId}`;
+    const updated = await this.prisma.farmer.update({ where: { id: userId }, data: { avatarUrl } });
+    return toPublicFarmer(updated);
+  }
+
+  async removeAvatar(userId: string) {
+    const updated = await this.prisma.farmer.update({ where: { id: userId }, data: { avatarUrl: null } });
+    return toPublicFarmer(updated);
+  }
+
   // Issue a short-lived, single-asset upload signature. The API secret never leaves the server.
   async createKycUploadTicket(userId: string) {
     const user = await this.prisma.farmer.findUnique({ where: { id: userId }, select: { id: true, kycStatus: true, accountType: true } });

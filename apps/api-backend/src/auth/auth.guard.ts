@@ -25,10 +25,14 @@ export class JwtAuthGuard implements CanActivate {
       const payload = verifyToken(token);
       const account = await this.prisma.farmer.findUnique({
         where: { id: payload.sub },
-        select: { id: true, isSuspended: true },
+        select: { id: true, isSuspended: true, tokenVersion: true },
       });
       if (!account || account.isSuspended) {
         throw new UnauthorizedException('This account is unavailable. Contact AgriFlow support.');
+      }
+      // Tokens issued before a password change/reset carry an older version and stop working.
+      if ((payload.tv ?? 0) !== (account.tokenVersion ?? 0)) {
+        throw new UnauthorizedException('Your session has expired. Please log in again.');
       }
       req.user = { id: payload.sub };
       return true;

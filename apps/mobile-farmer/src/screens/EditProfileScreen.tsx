@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
 import BrandLogo from '../components/BrandLogo';
+import Avatar from '../components/Avatar';
+import * as ImagePicker from 'expo-image-picker';
+import { uploadAvatar } from '../auth/uploadAvatar';
+import { saveToken } from '../auth/session';
 import {
   View,
   Text,
@@ -18,18 +22,70 @@ import {
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
 interface EditProfileProps {
-  user: { id: string; name: string; location: string; phone: string };
+  user: { id: string; name: string; location: string; phone: string; avatarUrl?: string | null };
+  onAvatarChanged: (url: string | null) => void;
   onSaved: (updated: { name: string; location: string }) => void;
   onCancel: () => void;
 }
 
-export default function EditProfileScreen({ user, onSaved, onCancel }: EditProfileProps) {
+export default function EditProfileScreen({ user, onSaved, onCancel, onAvatarChanged }: EditProfileProps) {
   const [name, setName] = useState(user.name || '');
   const [location, setLocation] = useState(user.location || '');
   const [loading, setLoading] = useState(false);
   const [currentPw, setCurrentPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [pwLoading, setPwLoading] = useState(false);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(user.avatarUrl ?? null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+
+  const handleChoosePhoto = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      showAlert('Permission needed', 'AgriFlow needs access to your photos to set a profile picture.');
+      return;
+    }
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+    if (picked.canceled) return;
+    setAvatarBusy(true);
+    try {
+      const ticketRes = await fetch(`${API_BASE_URL}/farmer/avatar/upload-ticket`, { method: 'POST' });
+      const ticket = await ticketRes.json();
+      if (!ticketRes.ok) throw new Error(typeof ticket.message === 'string' ? ticket.message : 'Could not start the upload.');
+      const publicId = await uploadAvatar(picked.assets[0].uri, ticket);
+      const res = await fetch(`${API_BASE_URL}/farmer/avatar`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ publicId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(typeof data.message === 'string' ? data.message : 'Could not save your picture.');
+      setAvatarUrl(data.avatarUrl);
+      onAvatarChanged(data.avatarUrl);
+    } catch (e: any) {
+      showAlert('Picture not updated', e?.message || 'Please try again.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    setAvatarBusy(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/farmer/avatar`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Could not remove your picture.');
+      setAvatarUrl(null);
+      onAvatarChanged(null);
+    } catch (e: any) {
+      showAlert('Picture not removed', e?.message || 'Please try again.');
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
 
   const handleChangePassword = async () => {
     if (newPw.length < 8) {
@@ -44,6 +100,9 @@ export default function EditProfileScreen({ user, onSaved, onCancel }: EditProfi
         body: JSON.stringify({ currentPassword: currentPw, newPassword: newPw }),
       });
       if (res.ok) {
+        const d = await res.json().catch(() => ({}));
+        // Other devices are signed out by the change; keep this one signed in with the fresh token.
+        if (d.token) await saveToken(d.token);
         setCurrentPw('');
         setNewPw('');
         showAlert('Password changed ✅', 'Use your new password next time you log in.');
@@ -110,6 +169,30 @@ export default function EditProfileScreen({ user, onSaved, onCancel }: EditProfi
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled">
+        <View style={{ alignItems: 'center', marginBottom: 22 }}>
+          <Avatar name={name || user.name} uri={avatarUrl} size={96} />
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+            <TouchableOpacity
+              onPress={handleChoosePhoto}
+              disabled={avatarBusy}
+              activeOpacity={0.8}
+              style={{ backgroundColor: '#236B4C', paddingHorizontal: 18, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', minWidth: 130, opacity: avatarBusy ? 0.6 : 1 }}
+            >
+              {avatarBusy ? <ActivityIndicator color="white" /> : <Text style={{ color: 'white', fontWeight: '700', fontSize: 13 }}>{avatarUrl ? 'Change photo' : 'Add photo'}</Text>}
+            </TouchableOpacity>
+            {!!avatarUrl && (
+              <TouchableOpacity
+                onPress={handleRemovePhoto}
+                disabled={avatarBusy}
+                activeOpacity={0.8}
+                style={{ backgroundColor: '#F4F7F5', paddingHorizontal: 16, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#DCE5DF' }}
+              >
+                <Text style={{ color: '#334155', fontWeight: '700', fontSize: 13 }}>Remove</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        </View>
+
         <View style={styles.form}>
           <View style={styles.inputGroup}>
             <Text style={styles.label}>Full Name</Text>
