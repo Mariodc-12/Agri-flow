@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Avatar from '../components/Avatar';
 import RatingLine from '../components/RatingLine';
 import BrandLogo from '../components/BrandLogo';
+import BookingModal from '../components/BookingModal';
 import {
   View,
   Text,
@@ -21,6 +22,7 @@ import {
 
 interface MachineryScreenProps {
   user: { id: string; name: string; location: string; phone: string };
+  onOpenBookings?: () => void;
 }
 
 const EQUIPMENT_TYPES = [
@@ -47,7 +49,8 @@ const EQUIPMENT_TYPES = [
   },
 ];
 
-export default function MachineryScreen({ user }: MachineryScreenProps) {
+export default function MachineryScreen({ user, onOpenBookings }: MachineryScreenProps) {
+  const [bookingFor, setBookingFor] = useState<any | null>(null);
   const [query, setQuery] = useState('');
   const [equipment, setEquipment] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,14 +90,29 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
 
   return (
     <SafeAreaView style={styles.container}>
+      <BookingModal
+        item={bookingFor}
+        onClose={() => setBookingFor(null)}
+        onBooked={() => {
+          setBookingFor(null);
+          const msg = 'Request sent. The owner will approve or decline it. Follow it in My bookings.';
+          if (Platform.OS === 'web') alert(msg); else Alert.alert('Request sent', msg);
+          onOpenBookings?.();
+        }}
+      />
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.canvas} />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.topBar}>
-          <BrandLogo />
+        <View style={[styles.topBar, { justifyContent: 'space-between', alignItems: 'center' }]}>
+          <BrandLogo compact />
+          {onOpenBookings && (
+            <TouchableOpacity style={{ backgroundColor: COLORS.deep, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }} onPress={onOpenBookings} accessibilityRole="button" accessibilityLabel="My bookings">
+              <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 13 }}>My bookings</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.intro}>
@@ -222,6 +240,11 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
                   >
                     <Text style={styles.contactOwnerText}>Contact owner</Text>
                   </TouchableOpacity>
+                  {item.ownerId !== user.id && (
+                    <TouchableOpacity style={[styles.contactOwnerButton, { marginLeft: 6, backgroundColor: COLORS.green }]} onPress={() => setBookingFor(item)} accessibilityLabel={'Book ' + item.name}>
+                      <Text style={styles.contactOwnerText}>Book</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               </View>
             </View>

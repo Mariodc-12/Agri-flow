@@ -11,6 +11,7 @@ import { HealthController } from './health.controller';
 import { AdminModule } from './admin/admin.module';
 import { PaymentsModule } from './payments/payments.module';
 import { SupportModule } from './support/support.module';
+import { BookingsModule } from './bookings/bookings.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { SupportModule } from './support/support.module';
     AdminModule,
     PaymentsModule,
     SupportModule,
+    BookingsModule,
   ],
   controllers: [HealthController],
   providers: [
