@@ -167,7 +167,7 @@ export default function MachineryScreen({ user }: MachineryScreenProps) {
                   accessibilityLabel={item.title + ' equipment'}
                 />
                 <View style={styles.typeCopy}>
-                  <Text style={styles.typeTitle}>{item.title}</Text>
+                  <Text style={styles.typeTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{item.title}</Text>
                   <Text style={styles.typeDetail}>{item.detail}</Text>
                 </View>
               </TouchableOpacity>
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   typeCardActive: { borderColor: COLORS.green, backgroundColor: '#EEF5F0' },
   typePhoto: { width: 62, height: 62, borderRadius: 9, backgroundColor: COLORS.pale },
   typeCopy: { flex: 1, minWidth: 0 },
-  typeTitle: { color: COLORS.ink, fontSize: 13, fontWeight: '700' },
+  typeTitle: { color: COLORS.ink, fontSize: 12, fontWeight: '700', flexShrink: 1 },
   typeDetail: { color: COLORS.secondary, fontSize: 10, lineHeight: 15, marginTop: 3 },
   listingHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 },
   comingSoon: { color: COLORS.muted, fontSize: 10, fontWeight: '600' },
