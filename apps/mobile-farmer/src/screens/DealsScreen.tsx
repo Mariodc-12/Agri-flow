@@ -293,6 +293,7 @@ export default function DealsScreen({ user }: { user: any }) {
 
         {/* Action Buttons */}
         <View style={styles.actionRow}>
+          <View style={styles.btnLine}>
           <TouchableOpacity 
             style={styles.contactBtn}
             onPress={() => {
@@ -331,10 +332,11 @@ export default function DealsScreen({ user }: { user: any }) {
               </>
             );
           })()}
+          </View>
 
           {/* Buyer: confirm delivery once locked */}
           {(isBuyer || isFarmer) && item.status === 'AWAITING_PAYMENT' && (
-            <TouchableOpacity style={styles.rejectBtn} onPress={() => handleCancelUnpaid(item.id)} activeOpacity={0.8}>
+            <TouchableOpacity style={[styles.rejectBtn, styles.fullBtn]} onPress={() => handleCancelUnpaid(item.id)} activeOpacity={0.8}>
               <Text style={styles.rejectBtnText}>Cancel reservation</Text>
             </TouchableOpacity>
           )}
@@ -380,7 +382,7 @@ export default function DealsScreen({ user }: { user: any }) {
           )}
           {isBuyer && item.status === 'LOCKED' && item.paymentStatus === 'PAID' && item.disputeStatus !== 'OPEN' && (
             <TouchableOpacity 
-              style={styles.completeBtn}
+              style={[styles.completeBtn, styles.fullBtn]}
               onPress={() => handleComplete(item.id)}
               activeOpacity={0.8}
             >
@@ -661,14 +663,17 @@ const styles = StyleSheet.create({
     flex: 1
   },
   actionRow: { 
-    flexDirection: 'row', 
+    flexDirection: 'column', 
     gap: 8,
     paddingTop: 12,
     borderTopWidth: 1,
     borderTopColor: '#F4F7F5'
   },
+  btnLine: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
+  fullBtn: { flex: 0, alignSelf: 'stretch' },
   contactBtn: { 
     flex: 1, 
+    minWidth: 110,
     backgroundColor: '#F4F7F5', 
     height: 44, 
     borderRadius: 12, 
@@ -684,6 +689,8 @@ const styles = StyleSheet.create({
   },
   completeBtn: { 
     flex: 1.5, 
+    minWidth: 140,
+    paddingHorizontal: 8,
     backgroundColor: '#236B4C', 
     height: 44, 
     borderRadius: 12, 
@@ -702,6 +709,8 @@ const styles = StyleSheet.create({
   },
   rejectBtn: {
     flex: 1,
+    minWidth: 100,
+    paddingHorizontal: 8,
     backgroundColor: '#FEF2F2',
     height: 44,
     borderRadius: 12,
@@ -717,6 +726,8 @@ const styles = StyleSheet.create({
   },
   waitingChip: {
     flex: 1.5,
+    minWidth: 140,
+    paddingHorizontal: 8,
     backgroundColor: '#F4F7F5',
     height: 44,
     borderRadius: 12,
