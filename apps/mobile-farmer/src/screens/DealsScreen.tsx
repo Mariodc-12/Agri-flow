@@ -4,6 +4,8 @@ import RateSeller from '../components/RateSeller';
 import PaymentSheet from '../components/PaymentSheet';
 import ReportProblem from '../components/ReportProblem';
 import DeliveryActions from '../components/DeliveryActions';
+import DealChat from '../components/DealChat';
+import CounterOffer from '../components/CounterOffer';
 import { 
   View, 
   Text, 
@@ -142,7 +144,7 @@ export default function DealsScreen({ user }: { user: any }) {
           body: JSON.stringify({ farmerId: user.id }),
         });
         if (response.ok) {
-          showAlert("Offer Accepted", "The offer is reserved while awaiting payment. AgriFlow payments are not enabled yet; do not send money outside the app.");
+          showAlert("Offer Accepted", "The listing is reserved while the buyer pays. You will be notified when the payment is secured. Never take money outside the app.");
           fetchDeals();
         } else {
           const errorData = await response.json();
@@ -155,13 +157,13 @@ export default function DealsScreen({ user }: { user: any }) {
 
     if (Platform.OS === 'web') {
       const confirmed = window.confirm(
-        "Accept This Offer? The listing will be reserved while payment is pending, and other pending offers will be declined. Payment is not enabled yet."
+        "Accept This Offer? The listing will be reserved while payment is pending, and other pending offers will be declined. The buyer then has limited time to pay through AgriFlow."
       );
       if (confirmed) doAccept();
     } else {
       Alert.alert(
         "Accept This Offer?",
-        "The listing will be reserved while payment is pending, and other pending offers will be declined. Payment is not enabled yet.",
+        "The listing will be reserved while payment is pending, and other pending offers will be declined. The buyer then has limited time to pay through AgriFlow.",
         [
           { text: "Cancel", style: "cancel" },
           { text: "Accept Offer", onPress: doAccept }
@@ -305,38 +307,40 @@ export default function DealsScreen({ user }: { user: any }) {
             <Text style={styles.contactBtnText}>📞 Contact</Text>
           </TouchableOpacity>
 
-          {/* Farmer: accept/reject a pending offer */}
-          {isFarmer && item.status === 'PENDING' && (
-            <>
-              <TouchableOpacity 
-                style={styles.rejectBtn}
-                onPress={() => handleRejectOffer(item.id)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.rejectBtnText}>Decline</Text>
-              </TouchableOpacity>
-              <TouchableOpacity 
-                style={styles.completeBtn}
-                onPress={() => handleAcceptOffer(item.id)}
-                activeOpacity={0.8}
-              >
-                <Text style={styles.completeBtnText}>Accept Offer</Text>
-              </TouchableOpacity>
-            </>
-          )}
-
-          {/* Buyer: waiting message while offer is pending */}
-          {isBuyer && item.status === 'PENDING' && (
-            <View style={styles.waitingChip}>
-              <Text style={styles.waitingChipText}>Awaiting seller response…</Text>
-            </View>
-          )}
+          {/* Pending offer: whoever did not set the current price answers; the other can withdraw */}
+          {item.status === 'PENDING' && (() => {
+            const myTurn = (item.offerBy === 'BUYER' && isFarmer && !isBuyer) || (item.offerBy === 'FARMER' && isBuyer);
+            return myTurn ? (
+              <>
+                <TouchableOpacity style={styles.rejectBtn} onPress={() => handleRejectOffer(item.id)} activeOpacity={0.8}>
+                  <Text style={styles.rejectBtnText}>Decline</Text>
+                </TouchableOpacity>
+                <CounterOffer dealId={item.id} asking={item.product?.price ?? item.totalAmount} onDone={fetchDeals} />
+                <TouchableOpacity style={styles.completeBtn} onPress={() => handleAcceptOffer(item.id)} activeOpacity={0.8}>
+                  <Text style={styles.completeBtnText}>Accept ₦{Math.round(item.totalAmount).toLocaleString('en-NG')}</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <View style={styles.waitingChip}>
+                  <Text style={styles.waitingChipText}>Waiting for the {isBuyer ? 'seller' : 'buyer'}…</Text>
+                </View>
+                <TouchableOpacity style={styles.rejectBtn} onPress={() => handleRejectOffer(item.id)} activeOpacity={0.8}>
+                  <Text style={styles.rejectBtnText}>Withdraw</Text>
+                </TouchableOpacity>
+              </>
+            );
+          })()}
 
           {/* Buyer: confirm delivery once locked */}
           {(isBuyer || isFarmer) && item.status === 'AWAITING_PAYMENT' && (
             <TouchableOpacity style={styles.rejectBtn} onPress={() => handleCancelUnpaid(item.id)} activeOpacity={0.8}>
               <Text style={styles.rejectBtnText}>Cancel reservation</Text>
             </TouchableOpacity>
+          )}
+
+          {['PENDING', 'AWAITING_PAYMENT', 'LOCKED', 'COMPLETED'].includes(item.status) && (
+            <DealChat dealId={item.id} myId={user.id} />
           )}
 
           {isBuyer && item.status === 'AWAITING_PAYMENT' && (

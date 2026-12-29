@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ProductService } from './product.service';
 import { CurrentUser } from '../auth/current-user.decorator';
 
@@ -35,8 +36,9 @@ export class ProductController {
   async makeOffer(
     @Param('id') productId: string,
     @CurrentUser() buyerId: string,
+    @Body('amount') amount?: number,
   ) {
-    return this.productService.createOffer(productId, buyerId);
+    return this.productService.createOffer(productId, buyerId, amount);
   }
 
   // 6. Farmer accepts a pending offer — locks escrow, rejects rivals
@@ -55,6 +57,22 @@ export class ProductController {
     @CurrentUser() farmerId: string,
   ) {
     return this.productService.rejectOffer(transactionId, farmerId);
+  }
+
+  @Post('transactions/:id/counter')
+  async counterOffer(@Param('id') id: string, @CurrentUser() userId: string, @Body('amount') amount: number) {
+    return this.productService.counterOffer(id, userId, amount);
+  }
+
+  @Get('transactions/:id/messages')
+  async getMessages(@Param('id') id: string, @CurrentUser() userId: string) {
+    return this.productService.getMessages(id, userId);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('transactions/:id/messages')
+  async sendMessage(@Param('id') id: string, @CurrentUser() userId: string, @Body('body') body: string) {
+    return this.productService.sendMessage(id, userId, body);
   }
 
   @Patch('transactions/:id/cancel-unpaid')
