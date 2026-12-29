@@ -107,6 +107,11 @@ export class FarmerController {
     return this.farmerService.reject(adminId, id, note);
   }
 
+  @Get('me/dashboard')
+  dashboard(@CurrentUser() userId: string) {
+    return this.farmerService.dashboard(userId);
+  }
+
   @Get(':id')
   async getProfile(@CurrentUser() userId: string, @Param('id') id: string) {
     if (id !== userId) throw new ForbiddenException('You can only view your own profile.');

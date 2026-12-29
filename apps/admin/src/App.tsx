@@ -4,9 +4,10 @@ import {
   CircleDollarSign, Clock3, CreditCard, Download, Eye, FileText, Filter, LayoutDashboard,
   Leaf, LogOut, Menu, Package, RefreshCw, Search, Settings, ShieldCheck, Tractor, Users,
   Wallet, X,
+  MessageSquare,
 } from 'lucide-react';
 
-type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'payments' | 'payouts' | 'disputes' | 'verification' | 'audit';
+type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'payments' | 'payouts' | 'disputes' | 'support' | 'verification' | 'audit';
 type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; accountType?: 'BUYER' | 'FARMER' | 'BOTH'; isAdmin: boolean; isSuspended?: boolean; suspensionReason?: string | null; kycStatus: string; createdAt: string };
 type Row = Record<string, any>;
 type Overview = {
@@ -26,6 +27,7 @@ const nav: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'payments', label: 'Payments', icon: Wallet },
   { id: 'payouts', label: 'Payouts & refunds', icon: CircleDollarSign },
   { id: 'disputes', label: 'Disputes', icon: Activity },
+  { id: 'support', label: 'Support', icon: MessageSquare },
   { id: 'verification', label: 'KYC review', icon: ShieldCheck },
   { id: 'audit', label: 'Audit history', icon: FileText },
 ];
@@ -144,7 +146,7 @@ function App() {
         setOverview(data); setLastUpdated(new Date());
       } else {
         const endpoint: Record<Exclude<Page, 'overview'>, string> = {
-          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions', payments: 'payments', payouts: 'settlements', disputes: 'disputes', verification: 'verifications', audit: 'audit-logs',
+          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions', payments: 'payments', payouts: 'settlements', disputes: 'disputes', support: 'support', verification: 'verifications', audit: 'audit-logs',
         };
         const data = await request('/admin/' + endpoint[target] + (search ? '?q=' + encodeURIComponent(search) : ''));
         setRows(data); setLastUpdated(new Date());
@@ -235,6 +237,10 @@ function App() {
       const reference = window.prompt('You have sent the ' + verb + ' of ' + money(r.amount) + '. Enter the bank transfer reference:');
       if (!reference) return;
       path = '/admin/settlements/' + r.id + '/complete'; body = { reference }; reload = 'payouts';
+    } else if (kind === 'resolve-support') {
+      const note = window.prompt('Reply to ' + r.name + ' (they will see this in the app). You can leave it empty:');
+      if (note === null) return;
+      path = '/admin/support/' + r.id + '/resolve'; body = { note }; reload = 'support';
     } else if (kind === 'release' || kind === 'refund') {
       const note = window.prompt(kind === 'release' ? 'Release the money to the farmer. Note explaining the decision:' : 'Refund the buyer. Note explaining the decision:');
       if (!note) return;
@@ -444,7 +450,7 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Reference', render: r => <div><b>{r.reference}</b><small className="cell-sub">{String(r.method).replace(/_/g, ' ').toLowerCase()}</small></div> },
       { label: 'Deal', render: r => <div><b>{r.crop || '—'}</b><small className="cell-sub">{r.buyerName || ''} {r.buyerPhone || ''}</small></div> },
       { label: 'Amount', render: r => money(r.amount) },
-      { label: 'Paid from', render: r => r.senderName || '—' },
+      { label: 'Paid from', render: r => <div>{r.senderName || '—'}{r.receiptUrl && <small className="cell-sub"><a href={r.receiptUrl} target="_blank" rel="noreferrer">View receipt</a></small>}</div> },
       { label: 'Status', render: r => <Status value={r.status} /> },
       { label: 'Date', render: r => date(r.createdAt) },
       { label: 'Action', render: r => r.status === 'PENDING_REVIEW'
@@ -474,6 +480,14 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Decision', render: r => r.disputeStatus === 'OPEN'
         ? <div style={{ display: 'flex', gap: 6 }}><button className="approve-btn" onClick={() => onMoney('release', r)}>Pay farmer</button><button className="reject-btn" onClick={() => onMoney('refund', r)}>Refund buyer</button></div>
         : <span className="cell-sub">{r.disputeNote || '—'}</span> },
+    ] },
+    support: { search: 'Messages from users', columns: [
+      { label: 'From', render: r => <div><b>{r.name}</b><small className="cell-sub">{r.contact}</small></div> },
+      { label: 'Subject', render: r => <b>{r.subject}</b> },
+      { label: 'Message', render: r => <span style={{ whiteSpace: 'pre-wrap' }}>{r.message}</span> },
+      { label: 'Status', render: r => <Status value={r.status} /> },
+      { label: 'Date', render: r => date(r.createdAt) },
+      { label: 'Action', render: r => r.status === 'OPEN' ? <button className="approve-btn" onClick={() => onMoney('resolve-support', r)}>Reply &amp; resolve</button> : <span className="cell-sub">{r.adminNote || 'Resolved'}</span> },
     ] },
     transactions: { search: 'Search crop, buyer, farmer or status', columns: [
       { label: 'Produce', render: r => <div><b>{r.product?.crop || '—'}</b><small className="cell-sub">{r.id.slice(0, 8)}</small></div> },

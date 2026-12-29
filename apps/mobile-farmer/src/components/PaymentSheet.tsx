@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import { uploadAvatar } from '../auth/uploadAvatar';
 import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -22,6 +24,7 @@ export default function PaymentSheet({ dealId, amount, paymentStatus, onChanged 
   const [sender, setSender] = useState('');
   const [reference, setReference] = useState<string | null>(null);
   const [lastRef, setLastRef] = useState<string | null>(null);
+  const [receiptUri, setReceiptUri] = useState<string | null>(null);
 
   const pendingTransfer = paymentStatus === 'PENDING_CONFIRMATION';
 
@@ -90,13 +93,31 @@ export default function PaymentSheet({ dealId, amount, paymentStatus, onChanged 
     }
   };
 
+  const pickReceipt = async () => {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted && Platform.OS !== 'web') return say('Receipt', 'Allow photo access to attach your receipt.');
+    const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.7 });
+    if (!picked.canceled) setReceiptUri(picked.assets[0].uri);
+  };
+
   const submitTransfer = async () => {
     setBusy('SUBMIT');
     try {
+      let receiptPublicId: string | undefined;
+      if (receiptUri) {
+        const t = await fetch(`${API_BASE_URL}/payments/receipt-ticket`, { method: 'POST' });
+        const ticket = await t.json().catch(() => ({}));
+        if (!t.ok) return say('Receipt', typeof ticket.message === 'string' ? ticket.message : 'Could not upload the receipt. Remove it to continue without one.');
+        try {
+          receiptPublicId = await uploadAvatar(receiptUri, ticket);
+        } catch (e: any) {
+          return say('Receipt', e?.message || 'Receipt upload failed.');
+        }
+      }
       const res = await fetch(`${API_BASE_URL}/payments/${dealId}/bank-transfer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ senderName: sender }),
+        body: JSON.stringify({ senderName: sender, receiptPublicId }),
       });
       if (!res.ok) return say('Bank transfer', await failMsg(res, 'Could not record your transfer.'));
       const d = await res.json();
@@ -154,6 +175,9 @@ export default function PaymentSheet({ dealId, amount, paymentStatus, onChanged 
           <Text style={styles.bankLine}>{bank.accountName}</Text>
           <Text style={[styles.text, { marginTop: 8 }]}>Then tell us the name on the account you paid from:</Text>
           <TextInput style={styles.input} placeholder="Sender account name" placeholderTextColor="#94A3B8" value={sender} onChangeText={setSender} />
+          <TouchableOpacity style={styles.secondary} onPress={pickReceipt} disabled={!!busy} activeOpacity={0.8}>
+            <Text style={styles.secondaryText}>{receiptUri ? '✓ Receipt attached (tap to change)' : 'Attach receipt photo (recommended)'}</Text>
+          </TouchableOpacity>
           <TouchableOpacity style={styles.primary} onPress={submitTransfer} disabled={!!busy || sender.trim().length < 2} activeOpacity={0.8}>
             {busy === 'SUBMIT' ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>I have sent the money</Text>}
           </TouchableOpacity>

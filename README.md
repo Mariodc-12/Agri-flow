@@ -29,6 +29,7 @@ npx prisma migrate resolve --applied 202612290001_kyc_encryption_reservation_exp
 npx prisma migrate resolve --applied 202612290002_token_version_avatar_phone_verification
 npx prisma migrate resolve --applied 202612290003_ratings
 npx prisma migrate resolve --applied 202612290004_payments
+npx prisma migrate resolve --applied 202612290005_batch_a
 ```
 
 After that, `npx prisma migrate deploy` applies only new migrations.
@@ -45,3 +46,11 @@ admin sends the farmer their payout (total minus the 3% fee) and marks it sent i
 reports a problem, the deal is frozen until an admin resolves the dispute (pay the farmer or refund the buyer).
 Money that arrives for a deal that has already closed, or with the wrong amount, is flagged in Payments for a refund.
 Payouts and refunds are manual for now.
+
+## Delivery, dashboard and support
+
+After payment the seller can set a delivery date and tap "Mark as delivered". The buyer gets a reminder after 48 hours and
+the deal is confirmed automatically `DELIVERY_AUTO_CONFIRM_DAYS` (default 5) days after delivery unless the buyer confirms
+or reports a problem. Auto-confirming only queues the payout; an admin still sends the money. Bank-transfer buyers can
+attach a receipt photo (needs the Cloudinary variables). Users can message support from Profile > Help & support; admins
+reply from the Support page. The Terms and Privacy texts are plain-language drafts: have a lawyer review them.

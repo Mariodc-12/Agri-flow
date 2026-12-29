@@ -10,6 +10,7 @@ import { JwtAuthGuard } from './auth/auth.guard';
 import { HealthController } from './health.controller';
 import { AdminModule } from './admin/admin.module';
 import { PaymentsModule } from './payments/payments.module';
+import { SupportModule } from './support/support.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { PaymentsModule } from './payments/payments.module';
     ProductModule,
     AdminModule,
     PaymentsModule,
+    SupportModule,
   ],
   controllers: [HealthController],
   providers: [

@@ -3,6 +3,7 @@ import BrandLogo from '../components/BrandLogo';
 import RateSeller from '../components/RateSeller';
 import PaymentSheet from '../components/PaymentSheet';
 import ReportProblem from '../components/ReportProblem';
+import DeliveryActions from '../components/DeliveryActions';
 import { 
   View, 
   Text, 
@@ -351,6 +352,9 @@ export default function DealsScreen({ user }: { user: any }) {
           )}
           {isFarmer && !isBuyer && item.status === 'LOCKED' && item.disputeStatus !== 'OPEN' && (
             <Text style={styles.noteText}>Payment is secured. Deliver to the buyer. You are paid after they confirm delivery.</Text>
+          )}
+          {item.status === 'LOCKED' && item.paymentStatus === 'PAID' && item.disputeStatus !== 'OPEN' && (
+            <DeliveryActions deal={item} isFarmer={isFarmer && !isBuyer} onChanged={fetchDeals} />
           )}
           {isBuyer && item.status === 'LOCKED' && item.paymentStatus === 'PAID' && item.disputeStatus !== 'OPEN' && (
             <ReportProblem dealId={item.id} onDone={fetchDeals} />

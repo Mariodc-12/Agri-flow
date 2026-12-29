@@ -48,6 +48,9 @@ model Transaction {
   disputeOpenedAt DateTime?
   disputeResolvedAt DateTime?
   disputeNote String?
+  deliveryExpectedAt DateTime?
+  shippedAt DateTime?
+  deliveryReminderAt DateTime?
   createdAt   DateTime @default(now())
   productId   String
   farmerId    String
@@ -68,10 +71,25 @@ model Payment {
   confirmedBy   String?
   confirmedAt   DateTime?
   note          String?
+  receiptUrl    String?
   createdAt     DateTime  @default(now())
 
   @@index([transactionId])
   @@index([status, method])
+}
+model SupportTicket {
+  id         String    @id @default(uuid())
+  userId     String?
+  name       String
+  contact    String
+  subject    String
+  message    String
+  status     String    @default("OPEN")
+  adminNote  String?
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+
+  @@index([status, createdAt])
 }
 model MarketPrice {
   id        String   @id @default(uuid())

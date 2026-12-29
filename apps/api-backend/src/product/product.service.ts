@@ -4,6 +4,12 @@ import { SmsService } from '../notifications/sms.service';
 import { NotificationService  } from '../notifications/notification.service';
 import { ReservationExpiryService, paymentWindowMs } from './reservation-expiry.service';
 
+/** Days a buyer has to confirm or dispute after the seller marks delivery (DELIVERY_AUTO_CONFIRM_DAYS, default 5). */
+export function autoConfirmDays(): number {
+  const d = Number(process.env.DELIVERY_AUTO_CONFIRM_DAYS);
+  return Number.isFinite(d) && d >= 1 ? d : 5;
+}
+
 @Injectable()
 export class ProductService {
   constructor(
@@ -420,6 +426,45 @@ export class ProductService {
     });
     const byDeal = new Map(rated.map((r) => [r.transactionId, r.stars]));
     return deals.map((d) => ({ ...d, myRating: byDeal.get(d.id) ?? null }));
+  }
+
+  /** Farmer tells the buyer when to expect the goods. */
+  async setDeliveryDate(transactionId: string, farmerId: string, date: unknown) {
+    const when = new Date(String(date ?? ''));
+    if (Number.isNaN(when.getTime())) throw new BadRequestException('Choose a valid delivery date.');
+    const now = Date.now();
+    if (when.getTime() < now - 24 * 3600 * 1000 || when.getTime() > now + 60 * 24 * 3600 * 1000) {
+      throw new BadRequestException('Delivery date must be within the next 60 days.');
+    }
+    const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId }, include: { product: { select: { crop: true } } } });
+    if (!deal) throw new NotFoundException('Deal not found.');
+    if (deal.farmerId !== farmerId) throw new ForbiddenException('Only the seller can set the delivery date.');
+    const claimed = await this.prisma.transaction.updateMany({
+      where: { id: transactionId, status: 'LOCKED', paymentStatus: 'PAID', disputeStatus: 'NONE', shippedAt: null },
+      data: { deliveryExpectedAt: when },
+    });
+    if (claimed.count !== 1) throw new BadRequestException('You can set a delivery date only on a paid deal that has not been delivered.');
+    await this.notifications.create(deal.buyerId, `The seller expects to deliver your ${deal.product.crop} on ${when.toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}.`, 'DELIVERY_DATE');
+    return { deliveryExpectedAt: when };
+  }
+
+  /** Farmer says the goods are delivered; the buyer is asked to confirm, and it auto-confirms if they stay silent. */
+  async markShipped(transactionId: string, farmerId: string) {
+    const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId }, include: { product: { select: { crop: true } }, buyer: { select: { phone: true } } } });
+    if (!deal) throw new NotFoundException('Deal not found.');
+    if (deal.farmerId !== farmerId) throw new ForbiddenException('Only the seller can mark this as delivered.');
+    const claimed = await this.prisma.transaction.updateMany({
+      where: { id: transactionId, status: 'LOCKED', paymentStatus: 'PAID', disputeStatus: 'NONE', shippedAt: null },
+      data: { shippedAt: new Date() },
+    });
+    if (claimed.count !== 1) throw new BadRequestException('This deal is not ready to be marked as delivered.');
+    const days = autoConfirmDays();
+    const msg = `The seller says your ${deal.product.crop} was delivered. Please confirm, or report a problem within ${days} days. After that it is confirmed automatically.`;
+    await Promise.allSettled([
+      this.notifications.create(deal.buyerId, msg, 'DELIVERY_MARKED'),
+      this.sms.sendSms(deal.buyer.phone, 'AgriFlow: ' + msg),
+    ]);
+    return { shipped: true };
   }
 
   async completeTransaction(transactionId: string, buyerId: string) {

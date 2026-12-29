@@ -24,11 +24,12 @@ export interface RegisterData {
 }
 
 interface RegisterProps {
+  onOpenLegal?: (kind: 'terms' | 'privacy') => void;
   onRegisterSuccess: (data: RegisterData) => Promise<void>;
   onLoginPress: () => void;
 }
 
-export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: RegisterProps) {
+export default function RegisterScreen({ onRegisterSuccess, onLoginPress, onOpenLegal }: RegisterProps) {
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
   const [phone, setPhone] = useState('');
@@ -237,7 +238,10 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress }: Regi
             </View>
 
             <Text style={styles.footerText}>
-              By joining, you agree to the AgriFlow Terms of Service.
+              By joining, you agree to the AgriFlow{' '}
+              <Text style={{ textDecorationLine: 'underline' }} onPress={() => onOpenLegal?.('terms')}>Terms of Use</Text>
+              {' '}and{' '}
+              <Text style={{ textDecorationLine: 'underline' }} onPress={() => onOpenLegal?.('privacy')}>Privacy Policy</Text>.
             </Text>
           </View>
         </View>
