@@ -3,7 +3,7 @@
 Direct farmer-to-buyer produce marketplace for Nigeria.
 
 - `apps/api-backend` NestJS API (Render)
-- `apps/mobile-farmer` Expo app, web build on Vercel
+- `apps/mobile-farmer` Expo app, web build on Vercel. The admin portal (`apps/admin`) is served from the same Vercel project at `/admin/` (see `scripts/build-web.sh`)
 - `packages/database` Prisma schema (Neon Postgres)
 
 Copy `.env.example` to `.env` and fill it in. Run `npm install`, `npx prisma db push` (this project's database is managed with `db push`; SQL for manual changes is in `packages/database/sql/`), `npx prisma generate`, `npm run dev:api`, then `npm run dev:mobile`.
