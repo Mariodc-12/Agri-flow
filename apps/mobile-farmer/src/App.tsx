@@ -21,13 +21,14 @@ import ProfileScreen from './screens/ProfileScreen';
 import DealsScreen from './screens/DealsScreen';
 import PricesScreen from './screens/PricesScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
+import BookingsScreen from './screens/BookingsScreen';
 import DashboardScreen from './screens/DashboardScreen';
 import LegalScreen, { LegalKind } from './screens/LegalScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 import KycScreen from './screens/KycScreen';
 import { installAuthFetch, loadToken, saveToken, clearToken, setUnauthorizedHandler } from './auth/session';
 
-type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC' | 'DASHBOARD' | 'LEGAL';
+type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC' | 'DASHBOARD' | 'LEGAL' | 'BOOKINGS';
 type AuthView = 'REGISTER' | 'LOGIN' | 'FORGOT' | 'RESET';
 
 interface User {
@@ -302,7 +303,7 @@ export default function App() {
       case 'MARKET':
         return <MarketWatch user={user} onViewPrices={() => setCurrentView('PRICES')} onOpenNotifications={() => { setNotifBack('MARKET'); setCurrentView('NOTIFICATIONS'); }} />;
       case 'MACHINERY':
-        return <MachineryScreen user={user} />;
+        return <MachineryScreen user={user} onOpenBookings={() => setCurrentView('BOOKINGS')} />;
       case 'PRICES':
         return <PricesScreen user={user} onBack={() => setCurrentView('MARKET')} />;
       case 'SELL':
@@ -328,6 +329,8 @@ export default function App() {
         );
       case 'DEALS':
         return <DealsScreen user={user} />;
+      case 'BOOKINGS':
+        return <BookingsScreen user={user} onBack={() => setCurrentView('MACHINERY')} />;
       case 'DASHBOARD':
         return <DashboardScreen onBack={() => setCurrentView('PROFILE')} />;
       case 'LEGAL':

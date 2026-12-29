@@ -31,6 +31,7 @@ npx prisma migrate resolve --applied 202612290003_ratings
 npx prisma migrate resolve --applied 202612290004_payments
 npx prisma migrate resolve --applied 202612290005_batch_a
 npx prisma migrate resolve --applied 202612290006_negotiation_chat
+npx prisma migrate resolve --applied 202612290007_equipment_booking
 ```
 
 After that, `npx prisma migrate deploy` applies only new migrations.
@@ -62,3 +63,9 @@ Buyers can offer the asking price or any price from 30% of it up to it. The sell
 accept, counter or decline; the person who made the current price can withdraw it. Accepting starts the payment window.
 Each deal has a private buyer/seller chat (500 characters per message, 200 per deal). The marketplace can be sorted by
 price and filtered by price range and verified sellers.
+
+## Machinery booking
+
+Renters request equipment from a start date and a number of hours, days or weeks. The owner approves or declines (approving
+automatically declines clashing requests). Confirmed dates are shown to other renters. Rental payments are agreed directly
+between renter and owner; AgriFlow does not hold them yet.

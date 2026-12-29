@@ -201,6 +201,25 @@ model Equipment {
   @@index([location])
 }
 
+model EquipmentBooking {
+  id          String   @id @default(uuid())
+  equipmentId String
+  renterId    String
+  ownerId     String
+  startDate   DateTime
+  endDate     DateTime
+  units       Int
+  totalAmount Float
+  status      String   @default("REQUESTED")
+  note        String?
+  ownerNote   String?
+  createdAt   DateTime @default(now())
+
+  @@index([equipmentId, status])
+  @@index([renterId])
+  @@index([ownerId, status])
+}
+
 model AdminAuditLog {
   id        String   @id @default(uuid())
   adminId   String
