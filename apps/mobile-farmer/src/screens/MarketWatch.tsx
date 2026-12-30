@@ -98,7 +98,7 @@ function ListingImage({ uri, crop }: { uri?: string; crop: string }) {
     <Image
       source={{ uri }}
       style={styles.cardImage}
-      resizeMode="cover"
+      resizeMode="contain"
       onError={() => setFailed(true)}
       accessibilityLabel={crop + ' for sale'}
     />
@@ -802,11 +802,11 @@ const styles = StyleSheet.create({
   },
   cardImage: {
     width: '100%',
-    height: 174,
+    height: 240,
     backgroundColor: COLORS.soft,
   },
   imageFallback: {
-    height: 174,
+    height: 240,
     backgroundColor: '#E7F0E9',
     alignItems: 'center',
     justifyContent: 'center',
