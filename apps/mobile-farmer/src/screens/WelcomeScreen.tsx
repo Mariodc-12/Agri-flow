@@ -27,7 +27,7 @@ const FEATURES = [
   {
     title: 'Farm machinery',
     description: 'Find tractors, harvesters and equipment for your next job.',
-    image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=700&q=85',
+    image: 'https://upload.wikimedia.org/wikipedia/commons/4/4b/Farm_tractor.jpg',
   },
   {
     title: 'A wider market',
