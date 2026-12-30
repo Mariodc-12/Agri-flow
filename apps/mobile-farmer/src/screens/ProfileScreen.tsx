@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { LanguagePicker, useT } from '../i18n';
 import Avatar from '../components/Avatar';
 import BrandLogo from '../components/BrandLogo';
 import { 
@@ -35,6 +36,7 @@ interface ProfileProps {
 }
 
 export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpenNotifications, onOpenKyc, onOpenDashboard, onOpenLegal }: ProfileProps) {
+  const t = useT();
   const [myProducts, setMyProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -253,50 +255,52 @@ export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpe
 
   const ListFooter = () => (
     <View style={styles.footerContainer}>
-      <Text style={styles.menuSectionTitle}>Account Options</Text>
+      <Text style={styles.menuSectionTitle}>{t('Account Options')}</Text>
+      <Text style={[styles.menuSectionTitle, { marginTop: 0, fontSize: 13 }]}>{t('Language')}</Text>
+      <View style={{ marginBottom: 14, alignItems: 'flex-start' }}><LanguagePicker /></View>
       
       <View style={styles.menuGroup}>
         {user.kycStatus !== 'VERIFIED' && !user.isAdmin && (
           <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenKyc}>
             <Text style={styles.menuIcon}>🪪</Text>
-            <Text style={styles.menuText}>Verify your account</Text>
+            <Text style={styles.menuText}>{t('Verify your account')}</Text>
             <Text style={styles.menuChevron}>›</Text>
           </TouchableOpacity>
         )}
 
         <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenDashboard}>
           <Text style={styles.menuIcon}>📊</Text>
-          <Text style={styles.menuText}>My dashboard</Text>
+          <Text style={styles.menuText}>{t('My dashboard')}</Text>
           <Text style={styles.menuChevron}>›</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenEditProfile}>
           <Text style={styles.menuIcon}>👤</Text>
-          <Text style={styles.menuText}>Edit Profile</Text>
+          <Text style={styles.menuText}>{t('Edit Profile')}</Text>
           <Text style={styles.menuChevron}>›</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={onOpenNotifications}>
           <Text style={styles.menuIcon}>🔔</Text>
-          <Text style={styles.menuText}>Notifications</Text>
+          <Text style={styles.menuText}>{t('Notifications')}</Text>
           <Text style={styles.menuChevron}>›</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => onOpenLegal('help')}>
           <Text style={styles.menuIcon}>💬</Text>
-          <Text style={styles.menuText}>Help & support</Text>
+          <Text style={styles.menuText}>{t('Help & support')}</Text>
           <Text style={styles.menuChevron}>›</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => onOpenLegal('terms')}>
           <Text style={styles.menuIcon}>📄</Text>
-          <Text style={styles.menuText}>Terms of Use</Text>
+          <Text style={styles.menuText}>{t('Terms of Use')}</Text>
           <Text style={styles.menuChevron}>›</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.menuItem} activeOpacity={0.7} onPress={() => onOpenLegal('privacy')}>
           <Text style={styles.menuIcon}>🔒</Text>
-          <Text style={styles.menuText}>Privacy Policy</Text>
+          <Text style={styles.menuText}>{t('Privacy Policy')}</Text>
           <Text style={styles.menuChevron}>›</Text>
         </TouchableOpacity>
 
@@ -304,7 +308,7 @@ export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpe
       </View>
 
       <TouchableOpacity style={styles.logoutButton} onPress={onLogout} activeOpacity={0.8}>
-        <Text style={styles.logoutText}>Log Out</Text>
+        <Text style={styles.logoutText}>{t('Log Out')}</Text>
       </TouchableOpacity>
 
       <Text style={styles.version}>AgriFlow v1.0.4 - Beta</Text>

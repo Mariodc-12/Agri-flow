@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useT } from '../i18n';
 import { distanceKm, getPin, kmLabel, Pin } from '../lib/location';
 import OfferModal from '../components/OfferModal';
 import BrandLogo from '../components/BrandLogo';
@@ -105,6 +106,7 @@ function ListingImage({ uri, crop }: { uri?: string; crop: string }) {
 }
 
 export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpenNotifications }: MarketWatchProps) {
+  const t = useT();
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -273,13 +275,13 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
               <Text style={styles.locationText}>{item.location || 'Location not specified'}{here && typeof item.lat === 'number' && typeof item.lng === 'number' ? ' · ' + kmLabel(distanceKm(here, { lat: item.lat, lng: item.lng })) + ' away' : ''}</Text>
             </View>
             <View style={styles.priceContainer}>
-              <Text style={styles.priceLabel}>ASKING PRICE</Text>
+              <Text style={styles.priceLabel}>{t('ASKING PRICE')}</Text>
               <Text style={styles.price}>{price}</Text>
             </View>
           </View>
 
           <View style={styles.stockLine}>
-            <Text style={styles.stockLabel}>Available</Text>
+            <Text style={styles.stockLabel}>{t('Available')}</Text>
             <Text style={styles.stockValue}>{quantity} {unit}</Text>
           </View>
 
@@ -294,7 +296,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
                 <Avatar name={String(sellerName)} uri={item.farmer?.avatarUrl} size={40} color={COLORS.greenPale} textColor={COLORS.greenDark} verified={!!item.farmer?.verified} />
               </View>
               <View style={styles.sellerCopy}>
-                <Text style={styles.sellerLabel}>Sold by</Text>
+                <Text style={styles.sellerLabel}>{t('Sold by')}</Text>
                 <Text style={styles.farmerName} numberOfLines={1}>{sellerName}</Text>
                 <RatingLine avg={item.farmer?.ratingAvg} count={item.farmer?.ratingCount} />
               </View>
@@ -308,7 +310,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
                 accessibilityRole="button"
                 accessibilityLabel={'Call ' + sellerName}
               >
-                <Text style={styles.contactButtonText}>Call</Text>
+                <Text style={styles.contactButtonText}>{t('Call')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.offerButton}
@@ -316,7 +318,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
                 activeOpacity={0.82}
                 accessibilityRole="button"
               >
-                <Text style={styles.offerButtonText}>Make offer</Text>
+                <Text style={styles.offerButtonText}>{t('Make offer')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -380,7 +382,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
                 accessibilityRole="button"
                 accessibilityLabel="Market prices"
               >
-                <Text style={styles.pricesButtonText}>Prices <Text style={styles.pricesArrow}>↗</Text></Text>
+                <Text style={styles.pricesButtonText}>{t('Prices')} <Text style={styles.pricesArrow}>↗</Text></Text>
               </TouchableOpacity>
               </View>
             </View>
@@ -417,7 +419,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
               <Text style={styles.searchIcon}>⌕</Text>
               <TextInput
                 style={styles.searchInput}
-                placeholder="Search crops or locations"
+                placeholder={t('Search crops or locations')}
                 placeholderTextColor={COLORS.muted}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -437,21 +439,21 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
 
             <View style={styles.filterBlock}>
               <View style={styles.filterRow}>
-                {([['newest', 'Newest'], ['low', 'Lowest price'], ['high', 'Highest price']] as const).map(([id, label]) => (
+                {([['newest', t('Newest')], ['low', t('Lowest price')], ['high', t('Highest price')]] as const).map(([id, label]) => (
                   <TouchableOpacity key={id} style={[styles.filterChip, sortBy === id && styles.filterChipOn]} onPress={() => setSortBy(id)} accessibilityRole="button" accessibilityState={{ selected: sortBy === id }}>
                     <Text style={[styles.filterChipText, sortBy === id && styles.filterChipTextOn]}>{label}</Text>
                   </TouchableOpacity>
                 ))}
                 <TouchableOpacity style={[styles.filterChip, sortBy === 'near' && styles.filterChipOn]} onPress={chooseNear} accessibilityRole="button" accessibilityState={{ selected: sortBy === 'near' }}>
-                  <Text style={[styles.filterChipText, sortBy === 'near' && styles.filterChipTextOn]}>📍 Near me</Text>
+                  <Text style={[styles.filterChipText, sortBy === 'near' && styles.filterChipTextOn]}>📍 {t('Near me')}</Text>
                 </TouchableOpacity>
                 {onOpenRequests && (
                   <TouchableOpacity style={styles.filterChip} onPress={onOpenRequests} accessibilityRole="button">
-                    <Text style={styles.filterChipText}>📢 Buyer requests</Text>
+                    <Text style={styles.filterChipText}>📢 {t('Buyer requests')}</Text>
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity style={[styles.filterChip, verifiedOnly && styles.filterChipOn]} onPress={() => setVerifiedOnly((v) => !v)} accessibilityRole="button" accessibilityState={{ selected: verifiedOnly }}>
-                  <Text style={[styles.filterChipText, verifiedOnly && styles.filterChipTextOn]}>★ Verified only</Text>
+                  <Text style={[styles.filterChipText, verifiedOnly && styles.filterChipTextOn]}>★ {t('Verified only')}</Text>
                 </TouchableOpacity>
               </View>
               <View style={styles.filterRow}>
@@ -459,7 +461,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
                 <TextInput style={styles.priceInput} placeholder="Max ₦" placeholderTextColor={COLORS.muted} keyboardType="numeric" value={maxPrice} onChangeText={setMaxPrice} accessibilityLabel="Maximum price" />
                 {(minPrice || maxPrice || verifiedOnly || sortBy !== 'newest') ? (
                   <TouchableOpacity onPress={() => { setMinPrice(''); setMaxPrice(''); setVerifiedOnly(false); setSortBy('newest'); }}>
-                    <Text style={styles.filterReset}>Reset</Text>
+                    <Text style={styles.filterReset}>{t('Reset')}</Text>
                   </TouchableOpacity>
                 ) : null}
                 <Text style={styles.filterCount}>{filteredProducts.length} found</Text>
@@ -498,7 +500,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
             />
 
             <View style={styles.resultsRow}>
-              <Text style={styles.resultsTitle}>Available produce</Text>
+              <Text style={styles.resultsTitle}>{t('Available produce')}</Text>
               <Text style={styles.resultsCount}>
                 {loading ? 'Loading…' : filteredProducts.length + (filteredProducts.length === 1 ? ' listing' : ' listings')}
               </Text>
@@ -530,7 +532,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
                     setSelectedCategory('All');
                   }}
                 >
-                  <Text style={styles.resetButtonText}>Clear filters</Text>
+                  <Text style={styles.resetButtonText}>{t('Clear filters')}</Text>
                 </TouchableOpacity>
               )}
             </View>

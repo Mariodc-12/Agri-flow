@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LanguagePicker, useT } from '../i18n';
 import BrandLogo from '../components/BrandLogo';
 import { 
   View, 
@@ -20,6 +21,7 @@ interface LoginProps {
 }
 
 export default function LoginScreen({ onLoginSuccess, onRegisterPress, onForgotPasswordPress, onWelcomePress }: LoginProps) {
+  const t = useT();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -52,13 +54,13 @@ export default function LoginScreen({ onLoginSuccess, onRegisterPress, onForgotP
             <View style={styles.brandLogoWrap}>
               <BrandLogo />
             </View>
-            <Text style={styles.subtitle}>Welcome back! Log in to manage your farm.</Text>
+            <Text style={styles.subtitle}>{t('Welcome back! Log in to manage your farm.')}</Text>
           </View>
 
           {/* Form Section */}
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Email or Username</Text>
+              <Text style={styles.label}>{t('Email or Username')}</Text>
               <TextInput
                 style={styles.input}
                 placeholder="you@example.com or username"
@@ -71,7 +73,7 @@ export default function LoginScreen({ onLoginSuccess, onRegisterPress, onForgotP
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Password</Text>
+              <Text style={styles.label}>{t('Password')}</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Your password"
@@ -85,7 +87,7 @@ export default function LoginScreen({ onLoginSuccess, onRegisterPress, onForgotP
             </View>
 
             <TouchableOpacity style={styles.forgotLinkWrap} onPress={onForgotPasswordPress} disabled={loading}>
-              <Text style={styles.forgotLink}>Forgot password?</Text>
+              <Text style={styles.forgotLink}>{t('Forgot password?')}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity 
@@ -96,18 +98,19 @@ export default function LoginScreen({ onLoginSuccess, onRegisterPress, onForgotP
               {loading ? (
                 <ActivityIndicator color="white" />
               ) : (
-                <Text style={styles.buttonText}>Log In</Text>
+                <Text style={styles.buttonText}>{t('Log In')}</Text>
               )}
             </TouchableOpacity>
 
             {/* Link back to registration for new users */}
             <View style={styles.registerRow}>
-              <Text style={styles.registerPrompt}>New to AgriFlow?</Text>
+              <Text style={styles.registerPrompt}>{t('New to AgriFlow?')}</Text>
               <TouchableOpacity onPress={onRegisterPress} disabled={loading}>
-                <Text style={styles.registerLink}> Create an account</Text>
+                <Text style={styles.registerLink}> {t('Create an account')}</Text>
               </TouchableOpacity>
             </View>
 
+            <View style={{ marginBottom: 14 }}><LanguagePicker /></View>
             <Text style={styles.footerText}>
               By logging in, you agree to the AgriFlow Terms of Service.
             </Text>
