@@ -364,7 +364,11 @@ export class PaymentsService {
 
   // ---------- disputes ----------
 
-  async openDispute(transactionId: string, buyerId: string, reason: unknown) {
+  disputeTicket(buyerId: string) {
+    return signedImageTicket('disputes', buyerId);
+  }
+
+  async openDispute(transactionId: string, buyerId: string, reason: unknown, photoPublicIds?: unknown) {
     const text = String(reason ?? '').trim();
     if (text.length < 10 || text.length > 500) throw new BadRequestException('Describe the problem in 10 to 500 characters.');
     const deal = await this.prisma.transaction.findUnique({
@@ -373,9 +377,12 @@ export class PaymentsService {
     });
     if (!deal) throw new NotFoundException('Deal not found.');
     if (deal.buyerId !== buyerId) throw new ForbiddenException('Only the buyer can report a problem.');
+    const ids = Array.isArray(photoPublicIds) ? photoPublicIds.slice(0, 3) : [];
+    const photos: string[] = [];
+    for (const id of ids) photos.push(await verifiedImageUrl('disputes', buyerId, id));
     const claimed = await this.prisma.transaction.updateMany({
       where: { id: transactionId, status: 'LOCKED', paymentStatus: 'PAID', disputeStatus: 'NONE' },
-      data: { disputeStatus: 'OPEN', disputeReason: text, disputeOpenedAt: new Date() },
+      data: { disputeStatus: 'OPEN', disputeReason: text, disputeOpenedAt: new Date(), disputeImages: photos },
     });
     if (claimed.count !== 1) throw new BadRequestException('You can only report a problem on a paid deal that is not yet completed.');
     await Promise.allSettled([
@@ -752,6 +759,7 @@ export class PaymentsService {
       disputeStatus: d.disputeStatus,
       disputeReason: d.disputeReason,
       disputeNote: d.disputeNote,
+      disputeImages: d.disputeImages,
       disputeOpenedAt: d.disputeOpenedAt,
       farmer: d.farmer,
       buyer: d.buyer,

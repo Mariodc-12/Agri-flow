@@ -43,10 +43,16 @@ export class PaymentsController {
     return this.payments.receiptTicket(userId);
   }
 
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('dispute-ticket')
+  disputeTicket(@CurrentUser() userId: string) {
+    return this.payments.disputeTicket(userId);
+  }
+
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post(':transactionId/dispute')
-  dispute(@CurrentUser() userId: string, @Param('transactionId') id: string, @Body('reason') reason: string) {
-    return this.payments.openDispute(id, userId, reason);
+  dispute(@CurrentUser() userId: string, @Param('transactionId') id: string, @Body('reason') reason: string, @Body('photoPublicIds') photos: string[]) {
+    return this.payments.openDispute(id, userId, reason, photos);
   }
 
   // Webhooks are public but authenticated by the provider's signature. The handler then

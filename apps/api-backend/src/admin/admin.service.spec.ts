@@ -81,6 +81,8 @@ describe('AdminService account edit and delete', () => {
   const prisma: any = {
     farmer: { findUnique: jest.fn() },
     transaction: { count: jest.fn() },
+    product: { findMany: jest.fn().mockResolvedValue([]) },
+    equipment: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn((fn: any) => fn(tx)),
   };
   const service = new AdminService(prisma as unknown as PrismaService);

@@ -33,7 +33,10 @@ npx prisma migrate resolve --applied 202612290005_batch_a
 npx prisma migrate resolve --applied 202612290006_negotiation_chat
 npx prisma migrate resolve --applied 202612290007_equipment_booking
 npx prisma migrate resolve --applied 202612290008_auto_payout
+npx prisma migrate resolve --applied 202612300001_batch_d
 ```
+
+(Migrations after the ones above are applied by hand to the Neon database and recorded in `_prisma_migrations`.)
 
 After that, `npx prisma migrate deploy` applies only new migrations.
 

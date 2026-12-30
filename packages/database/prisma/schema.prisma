@@ -50,6 +50,7 @@ model Transaction {
   disputeReason String?
   disputeOpenedAt DateTime?
   disputeResolvedAt DateTime?
+  disputeImages String[] @default([])
   disputeNote String?
   offerBy String @default("BUYER")
   deliveryExpectedAt DateTime?
