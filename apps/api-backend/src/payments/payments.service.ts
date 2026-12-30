@@ -21,7 +21,20 @@ import {
   paystackInitialize,
   paystackVerify,
   VerifiedPayment,
+  ProviderHttpError,
 } from './providers';
+import {
+  autoPayoutEnabled,
+  autoPayoutLimit,
+  namesMatch,
+  payoutProvider,
+  refundCard,
+  resolveAccountName,
+  resolveBank,
+  sendTransfer,
+  TransferState,
+  verifyTransfer,
+} from './payouts';
 
 const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 const newReference = () => `AGF-${randomBytes(6).toString('hex').toUpperCase()}`;
@@ -224,12 +237,29 @@ export class PaymentsService {
   // ---------- webhooks ----------
 
   async handlePaystackEvent(body: any) {
-    if (body?.event !== 'charge.success') return;
+    const ev = String(body?.event ?? '');
+    if (ev.startsWith('transfer.')) {
+      const state: TransferState = ev === 'transfer.success' ? 'SUCCESS' : ev === 'transfer.reversed' ? 'REVERSED' : 'FAILED';
+      if (ev === 'transfer.success' || ev === 'transfer.failed' || ev === 'transfer.reversed') {
+        const ref = body?.data?.reference;
+        if (ref) await this.finishPayout(String(ref), state, body?.data?.reason);
+      }
+      return;
+    }
+    if (ev !== 'charge.success') return;
     const reference = body?.data?.reference;
     if (reference) await this.reconcile(String(reference));
   }
 
   async handleFlutterwaveEvent(body: any) {
+    if (body?.event === 'transfer.completed') {
+      const ref = body?.data?.reference;
+      const st = String(body?.data?.status ?? '').toUpperCase();
+      if (ref && (st === 'SUCCESSFUL' || st === 'FAILED')) {
+        await this.finishPayout(String(ref), st === 'SUCCESSFUL' ? 'SUCCESS' : 'FAILED', body?.data?.complete_message);
+      }
+      return;
+    }
     if (!String(body?.event ?? '').startsWith('charge')) return;
     const reference = body?.data?.tx_ref ?? body?.txRef;
     if (reference) await this.reconcile(String(reference));
@@ -406,8 +436,8 @@ export class PaymentsService {
       include: { product: { select: { crop: true } } },
     });
     if (!deal) throw new NotFoundException('Deal not found.');
-    const payout = deal.settlementStatus === 'PAYOUT_PENDING';
-    if (!payout && deal.settlementStatus !== 'REFUND_PENDING') throw new BadRequestException('Nothing is waiting to be sent for this deal.');
+    const payout = ['PAYOUT_PENDING', 'PAYOUT_PROCESSING', 'PAYOUT_FAILED'].includes(deal.settlementStatus);
+    if (!payout && !['REFUND_PENDING', 'REFUND_PROCESSING'].includes(deal.settlementStatus)) throw new BadRequestException('Nothing is waiting to be sent for this deal.');
     const claimed = await this.prisma.transaction.updateMany({
       where: { id: transactionId, settlementStatus: deal.settlementStatus },
       data: { settlementStatus: payout ? 'PAID_OUT' : 'REFUNDED', settlementReference: ref, settledAt: new Date() },
@@ -421,6 +451,240 @@ export class PaymentsService {
       payout ? 'PAYOUT_SENT' : 'REFUND_SENT',
     );
     return { status: payout ? 'PAID_OUT' : 'REFUNDED' };
+  }
+
+  // ---------- automatic payouts and refunds ----------
+
+  async payoutInfo(adminId: string) {
+    await this.assertAdmin(adminId);
+    return { provider: payoutProvider(), auto: autoPayoutEnabled(), limit: autoPayoutLimit() };
+  }
+
+  private payoutAmount(d: { totalAmount: number; serviceFee: number }) {
+    return Math.round((d.totalAmount - d.serviceFee) * 100) / 100;
+  }
+
+  /**
+   * Send a farmer's payout through the payment provider. The deal is claimed first (PAYOUT_PROCESSING), so two
+   * callers can never send twice, and a timeout leaves it in PROCESSING for a status check instead of guessing.
+   */
+  async sendPayout(actor: string | null, transactionId: string) {
+    if (actor) await this.assertAdmin(actor);
+    const provider = payoutProvider();
+    if (!provider) throw new BadRequestException('Automatic payouts are not set up. Add PAYOUT_PROVIDER and the provider key on Render.');
+    const deal = await this.prisma.transaction.findUnique({
+      where: { id: transactionId },
+      include: { product: { select: { crop: true } }, farmer: { select: { name: true, bankName: true, bankAccountNumber: true, bankAccountName: true } } },
+    });
+    if (!deal) throw new NotFoundException('Deal not found.');
+    if (!['PAYOUT_PENDING', 'PAYOUT_FAILED'].includes(deal.settlementStatus) || deal.status !== 'COMPLETED' || deal.disputeStatus === 'OPEN') {
+      throw new BadRequestException('This deal is not waiting for a payout.');
+    }
+    const amount = this.payoutAmount(deal);
+    if (amount <= 0) throw new BadRequestException('Nothing to pay out for this deal.');
+    if (!actor && amount > autoPayoutLimit()) throw new BadRequestException('Above the automatic limit; an admin must send it.');
+    const { bankName, bankAccountNumber, bankAccountName } = deal.farmer;
+    if (!bankName || !bankAccountNumber || !bankAccountName) {
+      await this.failPayout(deal, 'The farmer has not saved bank details.', actor);
+      throw new BadRequestException('The farmer has not saved bank details yet.');
+    }
+    const reference = `agfpo-${deal.id.toLowerCase()}-${deal.payoutAttempts + 1}`;
+    const claimed = await this.prisma.transaction.updateMany({
+      where: { id: deal.id, settlementStatus: deal.settlementStatus },
+      data: { settlementStatus: 'PAYOUT_PROCESSING', settlementReference: reference, settlementNote: null, payoutAttempts: { increment: 1 }, payoutStartedAt: new Date() },
+    });
+    if (claimed.count !== 1) throw new BadRequestException('This payout is already being sent.');
+    await this.audit(actor ?? 'system', 'PAYOUT_STARTED', 'Transaction', deal.id, { reference, amount, provider });
+
+    let result;
+    try {
+      const bank = await resolveBank(provider, bankName);
+      const resolved = await resolveAccountName(provider, bank.code, bankAccountNumber);
+      if (!namesMatch(bankAccountName, resolved)) {
+        throw new ProviderHttpError(`The bank says this account belongs to "${resolved}", not "${bankAccountName}". Check the details before sending.`, 422);
+      }
+      result = await sendTransfer(provider, {
+        reference,
+        amountNaira: amount,
+        bankCode: bank.code,
+        accountNumber: bankAccountNumber,
+        accountName: resolved,
+        narration: `AgriFlow payout ${deal.product.crop}`.slice(0, 60),
+      });
+    } catch (e: any) {
+      if (e instanceof ProviderHttpError || e?.definite) {
+        await this.finishPayout(reference, 'FAILED', e.message);
+        return { status: 'PAYOUT_FAILED', message: e.message };
+      }
+      if (e instanceof Error && !/abort|fetch|network|timeout|ECONN|ENOTFOUND/i.test(e.message)) {
+        // Our own check failed before any money moved (e.g. unknown bank name).
+        await this.finishPayout(reference, 'FAILED', e.message);
+        return { status: 'PAYOUT_FAILED', message: e.message };
+      }
+      const note = 'Could not confirm with the provider. Use "Check status" before sending again.';
+      await this.prisma.transaction.updateMany({ where: { id: deal.id, settlementStatus: 'PAYOUT_PROCESSING' }, data: { settlementNote: note } });
+      this.log.warn(`Payout ${reference} unconfirmed: ${e?.message}`);
+      return { status: 'PAYOUT_PROCESSING', message: note };
+    }
+    if (result.state === 'PENDING') return { status: 'PAYOUT_PROCESSING' };
+    await this.finishPayout(reference, result.state, result.message);
+    return { status: result.state === 'SUCCESS' ? 'PAID_OUT' : 'PAYOUT_FAILED', message: result.message };
+  }
+
+  private async failPayout(deal: any, note: string, actor: string | null) {
+    await this.prisma.transaction.updateMany({
+      where: { id: deal.id, settlementStatus: { in: ['PAYOUT_PENDING', 'PAYOUT_FAILED'] } },
+      data: { settlementStatus: 'PAYOUT_FAILED', settlementNote: note.slice(0, 300) },
+    });
+    if (!actor) {
+      await Promise.allSettled([
+        this.notifications.create(deal.farmerId, 'We could not send your payout. Please check your bank details in Edit Profile.', 'PAYOUT_FAILED'),
+        this.notifyAdmins(`Automatic payout failed for the ${deal.product.crop} deal: ${note}`, 'PAYOUT_FAILED'),
+      ]);
+    }
+  }
+
+  /** Apply a transfer result (from our own call, a signed webhook or a status check). Safe to repeat. */
+  async finishPayout(reference: string, state: TransferState, message?: string) {
+    if (!reference.startsWith('agfpo-')) return;
+    const deal = await this.prisma.transaction.findFirst({
+      where: { settlementReference: reference },
+      include: { product: { select: { crop: true } } },
+    });
+    if (!deal) return;
+    const amount = this.payoutAmount(deal);
+    if (state === 'SUCCESS') {
+      const done = await this.prisma.transaction.updateMany({
+        where: { id: deal.id, settlementReference: reference, settlementStatus: { in: ['PAYOUT_PROCESSING', 'PAYOUT_FAILED'] } },
+        data: { settlementStatus: 'PAID_OUT', settledAt: new Date(), settlementNote: null },
+      });
+      if (done.count === 1) {
+        await this.audit('system', 'PAYOUT_SENT', 'Transaction', deal.id, { reference, automatic: true });
+        await this.notifications.create(deal.farmerId, `${naira(amount)} for ${deal.product.crop} has been sent to your bank account.`, 'PAYOUT_SENT');
+      }
+      return;
+    }
+    const note = (state === 'REVERSED' ? 'The transfer was reversed by the bank. ' : '') + (message ?? 'The transfer failed.');
+    const done = await this.prisma.transaction.updateMany({
+      where: { id: deal.id, settlementReference: reference, settlementStatus: { in: ['PAYOUT_PROCESSING', 'PAID_OUT'] } },
+      data: { settlementStatus: 'PAYOUT_FAILED', settlementNote: note.slice(0, 300), settledAt: null },
+    });
+    if (done.count === 1) {
+      await this.audit('system', 'PAYOUT_FAILED', 'Transaction', deal.id, { reference, note });
+      await Promise.allSettled([
+        this.notifications.create(deal.farmerId, 'We could not send your payout yet. AgriFlow is looking into it.', 'PAYOUT_FAILED'),
+        this.notifyAdmins(`Payout failed for the ${deal.product.crop} deal: ${note}`, 'PAYOUT_FAILED'),
+      ]);
+    }
+  }
+
+  /** Ask the provider about a payout stuck in PROCESSING. */
+  async checkPayout(actor: string | null, transactionId: string) {
+    if (actor) await this.assertAdmin(actor);
+    const provider = payoutProvider();
+    if (!provider) throw new BadRequestException('Automatic payouts are not set up.');
+    const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId } });
+    if (!deal || deal.settlementStatus !== 'PAYOUT_PROCESSING' || !deal.settlementReference) {
+      throw new BadRequestException('This payout is not being processed.');
+    }
+    const r = await verifyTransfer(provider, deal.settlementReference);
+    if (r.state === 'PENDING') return { status: 'PAYOUT_PROCESSING' };
+    await this.finishPayout(deal.settlementReference, r.state, r.message);
+    return { status: r.state === 'SUCCESS' ? 'PAID_OUT' : 'PAYOUT_FAILED' };
+  }
+
+  /** Runs on a timer: sends small payouts by itself when AUTO_PAYOUT=true and re-checks stuck ones. */
+  async sweepPayouts() {
+    if (!payoutProvider()) return;
+    const stuck = await this.prisma.transaction.findMany({
+      where: { settlementStatus: 'PAYOUT_PROCESSING', payoutStartedAt: { lt: new Date(Date.now() - 10 * 60 * 1000) } },
+      take: 20,
+    });
+    for (const d of stuck) {
+      try { await this.checkPayout(null, d.id); } catch (e: any) { this.log.warn(`Payout check ${d.id}: ${e?.message}`); }
+    }
+    if (!autoPayoutEnabled()) return;
+    const due = await this.prisma.transaction.findMany({
+      where: {
+        settlementStatus: 'PAYOUT_PENDING',
+        status: 'COMPLETED',
+        disputeStatus: { not: 'OPEN' },
+        farmer: { bankAccountNumber: { not: null } },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 20,
+    });
+    for (const d of due) {
+      try { await this.sendPayout(null, d.id); } catch (e: any) { this.log.warn(`Auto payout ${d.id}: ${e?.message}`); }
+    }
+  }
+
+  /** Refund a card payment back to the buyer's card through the same provider. */
+  private async refundThroughProvider(payment: { method: string; reference: string; providerRef: string | null; amount: number }) {
+    if (payment.method !== 'PAYSTACK' && payment.method !== 'FLUTTERWAVE') {
+      throw new BadRequestException('This was a bank transfer. Send the money back by hand, then mark it as sent.');
+    }
+    if (payment.method === 'PAYSTACK' ? !paystackEnabled() : !flutterwaveEnabled()) {
+      throw new BadRequestException('The provider key for this payment is not set.');
+    }
+    try {
+      await refundCard(payment.method, { reference: payment.reference, providerRef: payment.providerRef, amountNaira: payment.amount });
+    } catch (e: any) {
+      throw new BadRequestException(e?.message || 'The provider did not accept the refund.');
+    }
+  }
+
+  /** One button for admins: sends the payout or the refund, whichever is waiting. */
+  async autoSettle(adminId: string, transactionId: string) {
+    await this.assertAdmin(adminId);
+    const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId } });
+    if (!deal) throw new NotFoundException('Deal not found.');
+    if (deal.settlementStatus === 'REFUND_PENDING') return this.autoRefundDeal(adminId, transactionId);
+    return this.sendPayout(adminId, transactionId);
+  }
+
+  async autoRefundDeal(adminId: string, transactionId: string) {
+    await this.assertAdmin(adminId);
+    const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId }, include: { product: { select: { crop: true } } } });
+    if (!deal) throw new NotFoundException('Deal not found.');
+    if (deal.settlementStatus !== 'REFUND_PENDING') throw new BadRequestException('No refund is waiting for this deal.');
+    const payment = await this.prisma.payment.findFirst({ where: { transactionId, status: 'SUCCESS' } });
+    if (!payment) throw new BadRequestException('No successful payment found for this deal.');
+    const claimed = await this.prisma.transaction.updateMany({
+      where: { id: transactionId, settlementStatus: 'REFUND_PENDING' },
+      data: { settlementStatus: 'REFUND_PROCESSING' },
+    });
+    if (claimed.count !== 1) throw new BadRequestException('This refund is already being sent.');
+    try {
+      await this.refundThroughProvider(payment as any);
+    } catch (e) {
+      await this.prisma.transaction.updateMany({ where: { id: transactionId, settlementStatus: 'REFUND_PROCESSING' }, data: { settlementStatus: 'REFUND_PENDING' } });
+      throw e;
+    }
+    await this.prisma.transaction.updateMany({
+      where: { id: transactionId, settlementStatus: 'REFUND_PROCESSING' },
+      data: { settlementStatus: 'REFUNDED', settlementReference: `${payment.method} refund of ${payment.reference}`, settledAt: new Date() },
+    });
+    await this.audit(adminId, 'REFUND_SENT', 'Transaction', transactionId, { automatic: true, payment: payment.reference });
+    await this.notifications.create(deal.buyerId, `Your refund of ${naira(payment.amount)} for ${deal.product.crop} was sent to your card. It can take a few days to show.`, 'REFUND_SENT');
+    return { status: 'REFUNDED' };
+  }
+
+  async autoRefundPayment(adminId: string, paymentId: string) {
+    await this.assertAdmin(adminId);
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || !['NEEDS_REFUND', 'AMOUNT_MISMATCH'].includes(payment.status)) throw new BadRequestException('Nothing to refund on this payment.');
+    const claimed = await this.prisma.payment.updateMany({ where: { id: paymentId, status: payment.status }, data: { status: 'REFUNDED', note: 'Refunding…' } });
+    if (claimed.count !== 1) throw new BadRequestException('This refund is already being sent.');
+    try {
+      await this.refundThroughProvider(payment as any);
+    } catch (e) {
+      await this.prisma.payment.updateMany({ where: { id: paymentId, status: 'REFUNDED', note: 'Refunding…' }, data: { status: payment.status, note: payment.note } });
+      throw e;
+    }
+    await this.prisma.payment.updateMany({ where: { id: paymentId }, data: { note: 'Refunded through the provider', confirmedBy: adminId, confirmedAt: new Date() } });
+    await this.audit(adminId, 'PAYMENT_REFUNDED', 'Payment', paymentId, { automatic: true });
+    return { status: 'REFUNDED' };
   }
 
   // ---------- admin lists ----------
@@ -444,7 +708,7 @@ export class PaymentsService {
   async adminSettlements(adminId: string) {
     await this.assertAdmin(adminId);
     const deals = await this.prisma.transaction.findMany({
-      where: { settlementStatus: { in: ['PAYOUT_PENDING', 'REFUND_PENDING', 'PAID_OUT', 'REFUNDED'] } },
+      where: { settlementStatus: { in: ['PAYOUT_PENDING', 'PAYOUT_PROCESSING', 'PAYOUT_FAILED', 'REFUND_PENDING', 'REFUND_PROCESSING', 'PAID_OUT', 'REFUNDED'] } },
       include: {
         product: { select: { crop: true } },
         farmer: { select: { name: true, phone: true, bankName: true, bankAccountName: true, bankAccountNumber: true } },
@@ -459,6 +723,8 @@ export class PaymentsService {
       kind: d.settlementStatus.startsWith('REFUND') || d.settlementStatus === 'REFUNDED' ? 'REFUND' : 'PAYOUT',
       settlementStatus: d.settlementStatus,
       settlementReference: d.settlementReference,
+      settlementNote: d.settlementNote,
+      canAuto: d.settlementStatus.startsWith('REFUND') || d.settlementStatus === 'REFUNDED' ? true : payoutProvider() !== null,
       amount: d.settlementStatus.startsWith('REFUND') || d.settlementStatus === 'REFUNDED' ? d.totalAmount : d.totalAmount - d.serviceFee,
       serviceFee: d.serviceFee,
       farmer: d.farmer,

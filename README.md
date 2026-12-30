@@ -32,6 +32,7 @@ npx prisma migrate resolve --applied 202612290004_payments
 npx prisma migrate resolve --applied 202612290005_batch_a
 npx prisma migrate resolve --applied 202612290006_negotiation_chat
 npx prisma migrate resolve --applied 202612290007_equipment_booking
+npx prisma migrate resolve --applied 202612290008_auto_payout
 ```
 
 After that, `npx prisma migrate deploy` applies only new migrations.
@@ -48,6 +49,17 @@ admin sends the farmer their payout (total minus the 3% fee) and marks it sent i
 reports a problem, the deal is frozen until an admin resolves the dispute (pay the farmer or refund the buyer).
 Money that arrives for a deal that has already closed, or with the wrong amount, is flagged in Payments for a refund.
 Payouts and refunds are manual for now.
+
+## Automatic payouts and refunds
+
+Set `PAYOUT_PROVIDER` (`PAYSTACK` or `FLUTTERWAVE`, whose secret key must be set) and the Payouts page gets a "Send
+automatically" button. AgriFlow looks up the farmer's bank, checks the account name with the bank, then sends the amount
+minus the 3% fee. Each payout is claimed before sending, so it can never go out twice, and a timeout stays "Sending" until
+"Check status" asks the provider. Set `AUTO_PAYOUT=true` to send without a click (only up to `AUTO_PAYOUT_MAX_NAIRA`,
+default 500,000, and never with an open dispute). Failed payouts are never retried by themselves.
+In the provider dashboard: add the same webhook URLs and subscribe to transfer events; Paystack also needs "Confirm
+transfers before sending" (OTP) turned off and a funded balance. Card payments can be refunded to the card from the admin
+page; bank-transfer refunds stay manual. Test with a small deal in test mode before using live keys.
 
 ## Delivery, dashboard and support
 

@@ -39,7 +39,14 @@ export interface VerifiedPayment {
 
 const kobo = (naira: number) => Math.round(naira * 100);
 
-async function call(url: string, init: any): Promise<any> {
+/** The provider answered with an error (so the request was definitely refused), as opposed to a timeout. */
+export class ProviderHttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
+export async function call(url: string, init: any): Promise<any> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
   let res: Response;
@@ -50,7 +57,7 @@ async function call(url: string, init: any): Promise<any> {
   }
   const body: any = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(body?.message || `Payment provider error (${res.status})`);
+    throw new ProviderHttpError(body?.message || `Payment provider error (${res.status})`, res.status);
   }
   return body;
 }

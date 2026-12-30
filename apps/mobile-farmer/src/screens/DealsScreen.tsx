@@ -368,14 +368,14 @@ export default function DealsScreen({ user }: { user: any }) {
           {!!item.disputeNote && (
             <Text style={styles.noteText}>AgriFlow decision: {item.disputeNote}</Text>
           )}
-          {isFarmer && !isBuyer && (item.settlementStatus === 'PAYOUT_PENDING' || item.settlementStatus === 'PAID_OUT') && (
+          {isFarmer && !isBuyer && (['PAYOUT_PENDING', 'PAYOUT_PROCESSING', 'PAYOUT_FAILED', 'PAID_OUT'].includes(item.settlementStatus)) && (
             <Text style={styles.noteText}>
               {item.settlementStatus === 'PAID_OUT'
                 ? `Paid out ₦${Math.round(item.totalAmount - item.serviceFee).toLocaleString('en-NG')} to your bank account.`
                 : `Payout of ₦${Math.round(item.totalAmount - item.serviceFee).toLocaleString('en-NG')} is being prepared. Save your bank details in Edit Profile.`}
             </Text>
           )}
-          {isBuyer && (item.settlementStatus === 'REFUND_PENDING' || item.settlementStatus === 'REFUNDED') && (
+          {isBuyer && (['REFUND_PENDING', 'REFUND_PROCESSING', 'REFUNDED'].includes(item.settlementStatus)) && (
             <Text style={styles.noteText}>
               {item.settlementStatus === 'REFUNDED' ? 'Your refund has been sent.' : 'Your refund is being prepared.'}
             </Text>

@@ -104,6 +104,26 @@ export class PaymentsAdminController {
     return this.payments.adminMarkSettled(adminId, id, reference);
   }
 
+  @Get('payout-info')
+  payoutInfo(@CurrentUser() adminId: string) {
+    return this.payments.payoutInfo(adminId);
+  }
+
+  @Post('settlements/:id/auto')
+  autoSettle(@CurrentUser() adminId: string, @Param('id') id: string) {
+    return this.payments.autoSettle(adminId, id);
+  }
+
+  @Post('settlements/:id/check')
+  checkSettle(@CurrentUser() adminId: string, @Param('id') id: string) {
+    return this.payments.checkPayout(adminId, id);
+  }
+
+  @Post('payments/:id/auto-refund')
+  autoRefundPayment(@CurrentUser() adminId: string, @Param('id') id: string) {
+    return this.payments.autoRefundPayment(adminId, id);
+  }
+
   @Get('disputes')
   disputes(@CurrentUser() adminId: string) {
     return this.payments.adminDisputes(adminId);
