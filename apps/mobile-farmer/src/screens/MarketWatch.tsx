@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { distanceKm, getPin, kmLabel, Pin } from '../lib/location';
 import OfferModal from '../components/OfferModal';
 import BrandLogo from '../components/BrandLogo';
 import Avatar from '../components/Avatar';
@@ -26,6 +27,7 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 interface MarketWatchProps {
   user: { id: string; name: string };
   onViewPrices: () => void;
+  onOpenRequests?: () => void;
   onOpenNotifications: () => void;
 }
 
@@ -102,7 +104,7 @@ function ListingImage({ uri, crop }: { uri?: string; crop: string }) {
   );
 }
 
-export default function MarketWatch({ user, onViewPrices, onOpenNotifications }: MarketWatchProps) {
+export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpenNotifications }: MarketWatchProps) {
   const [products, setProducts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -110,7 +112,8 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeSlide, setActiveSlide] = useState(0);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [sortBy, setSortBy] = useState<'newest' | 'low' | 'high'>('newest');
+  const [sortBy, setSortBy] = useState<'newest' | 'low' | 'high' | 'near'>('newest');
+  const [here, setHere] = useState<Pin | null>(null);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
@@ -176,10 +179,22 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
         (!verifiedOnly || item.farmer?.verified === true)
       );
     });
+    if (sortBy === 'near' && here) {
+      const d = (x: any) => (typeof x.lat === 'number' && typeof x.lng === 'number' ? distanceKm(here, { lat: x.lat, lng: x.lng }) : Infinity);
+      return [...list].sort((a, b) => d(a) - d(b));
+    }
     if (sortBy === 'low') return [...list].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
     if (sortBy === 'high') return [...list].sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
     return list;
-  }, [products, searchQuery, selectedCategory, sortBy, verifiedOnly, minPrice, maxPrice]);
+  }, [products, searchQuery, selectedCategory, sortBy, verifiedOnly, minPrice, maxPrice, here]);
+
+  const chooseNear = async () => {
+    if (sortBy === 'near') return setSortBy('newest');
+    const pin = here ?? (await getPin());
+    if (!pin) return showAlert('Location needed', 'Allow location access to sort by distance. Only listings with a map pin show a distance.');
+    setHere(pin);
+    setSortBy('near');
+  };
 
   const makeCall = async (phoneNumber?: string) => {
     if (!phoneNumber) {
@@ -255,7 +270,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
           <View style={styles.productTop}>
             <View style={styles.productTitleGroup}>
               <Text style={styles.cropName}>{crop}</Text>
-              <Text style={styles.locationText}>{item.location || 'Location not specified'}</Text>
+              <Text style={styles.locationText}>{item.location || 'Location not specified'}{here && typeof item.lat === 'number' && typeof item.lng === 'number' ? ' · ' + kmLabel(distanceKm(here, { lat: item.lat, lng: item.lng })) + ' away' : ''}</Text>
             </View>
             <View style={styles.priceContainer}>
               <Text style={styles.priceLabel}>ASKING PRICE</Text>
@@ -427,6 +442,14 @@ export default function MarketWatch({ user, onViewPrices, onOpenNotifications }:
                     <Text style={[styles.filterChipText, sortBy === id && styles.filterChipTextOn]}>{label}</Text>
                   </TouchableOpacity>
                 ))}
+                <TouchableOpacity style={[styles.filterChip, sortBy === 'near' && styles.filterChipOn]} onPress={chooseNear} accessibilityRole="button" accessibilityState={{ selected: sortBy === 'near' }}>
+                  <Text style={[styles.filterChipText, sortBy === 'near' && styles.filterChipTextOn]}>📍 Near me</Text>
+                </TouchableOpacity>
+                {onOpenRequests && (
+                  <TouchableOpacity style={styles.filterChip} onPress={onOpenRequests} accessibilityRole="button">
+                    <Text style={styles.filterChipText}>📢 Buyer requests</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity style={[styles.filterChip, verifiedOnly && styles.filterChipOn]} onPress={() => setVerifiedOnly((v) => !v)} accessibilityRole="button" accessibilityState={{ selected: verifiedOnly }}>
                   <Text style={[styles.filterChipText, verifiedOnly && styles.filterChipTextOn]}>★ Verified only</Text>
                 </TouchableOpacity>

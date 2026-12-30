@@ -34,6 +34,7 @@ npx prisma migrate resolve --applied 202612290006_negotiation_chat
 npx prisma migrate resolve --applied 202612290007_equipment_booking
 npx prisma migrate resolve --applied 202612290008_auto_payout
 npx prisma migrate resolve --applied 202612300001_batch_d
+npx prisma migrate resolve --applied 202612300002_batch_e
 ```
 
 (Migrations after the ones above are applied by hand to the Neon database and recorded in `_prisma_migrations`.)
@@ -63,6 +64,14 @@ default 500,000, and never with an open dispute). Failed payouts are never retri
 In the provider dashboard: add the same webhook URLs and subscribe to transfer events; Paystack also needs "Confirm
 transfers before sending" (OTP) turned off and a funded balance. Card payments can be refunded to the card from the admin
 page; bank-transfer refunds stay manual. Test with a small deal in test mode before using live keys.
+
+## Price alerts, near-me search and buyer requests
+
+Price alerts (Prices screen): "tell me when maize goes below/above ₦X". They are checked whenever a new listing for that
+crop is posted, fire once, then switch off (10 active alerts per person). Sellers can add an optional map pin when listing
+produce; it is rounded to about 1 km, and buyers can sort by "Near me" (listings without a pin appear last).
+Buyer requests: buyers post what they need; verified farmers reply with a price and the buyer sees their phone number
+to call. Requests close after 30 days, 5 open per buyer.
 
 ## Delivery, dashboard and support
 

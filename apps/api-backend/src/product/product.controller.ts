@@ -2,15 +2,18 @@ import { Controller, Get, Post, Patch, Delete, Body, Param, Query } from '@nestj
 import { Throttle } from '@nestjs/throttler';
 import { ProductService } from './product.service';
 import { CurrentUser } from '../auth/current-user.decorator';
+import { AlertsService } from '../alerts/alerts.service';
 
 @Controller('products')
 export class ProductController {
-  constructor(private readonly productService: ProductService) {}
+  constructor(private readonly productService: ProductService, private readonly alerts: AlertsService) {}
 
   // 1. Create a new listing (Farmer side)
   @Post()
   async create(@CurrentUser() userId: string, @Body() body: any) {
-    return this.productService.create({ ...body, farmerId: userId });
+    const listing = await this.productService.create({ ...body, farmerId: userId });
+    void this.alerts.evaluateListing(listing);
+    return listing;
   }
 
   // 2. Fetch all available crops for the Marketplace

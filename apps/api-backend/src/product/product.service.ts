@@ -10,6 +10,17 @@ export function autoConfirmDays(): number {
   return Number.isFinite(d) && d >= 1 ? d : 5;
 }
 
+/** Optional map pin, rounded to about 1 km so a farm's exact spot is never published. */
+export function coarsePin(lat: unknown, lng: unknown): { lat?: number; lng?: number } {
+  const a = Number(lat);
+  const b = Number(lng);
+  if (lat === undefined || lat === null || lng === undefined || lng === null || lat === '' || lng === '') return {};
+  if (!Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) {
+    throw new BadRequestException('That location pin is not valid.');
+  }
+  return { lat: Math.round(a * 100) / 100, lng: Math.round(b * 100) / 100 };
+}
+
 @Injectable()
 export class ProductService {
   constructor(
@@ -44,6 +55,7 @@ export class ProductService {
         location: data.location,
         farmerId: data.farmerId,
         images: Array.isArray(data.images) ? data.images : [],
+        ...coarsePin(data.lat, data.lng),
       },
     });
   }

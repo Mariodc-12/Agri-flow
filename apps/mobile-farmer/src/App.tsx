@@ -22,13 +22,14 @@ import DealsScreen from './screens/DealsScreen';
 import PricesScreen from './screens/PricesScreen';
 import EditProfileScreen from './screens/EditProfileScreen';
 import BookingsScreen from './screens/BookingsScreen';
+import RequestsScreen from './screens/RequestsScreen';
 import DashboardScreen from './screens/DashboardScreen';
 import LegalScreen, { LegalKind } from './screens/LegalScreen';
 import NotificationsScreen from './screens/NotificationsScreen';
 import KycScreen from './screens/KycScreen';
 import { installAuthFetch, loadToken, saveToken, clearToken, setUnauthorizedHandler } from './auth/session';
 
-type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC' | 'DASHBOARD' | 'LEGAL' | 'BOOKINGS';
+type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC' | 'DASHBOARD' | 'LEGAL' | 'BOOKINGS' | 'REQUESTS';
 type AuthView = 'REGISTER' | 'LOGIN' | 'FORGOT' | 'RESET';
 
 interface User {
@@ -301,7 +302,7 @@ export default function App() {
   const renderScreen = () => {
     switch (currentView) {
       case 'MARKET':
-        return <MarketWatch user={user} onViewPrices={() => setCurrentView('PRICES')} onOpenNotifications={() => { setNotifBack('MARKET'); setCurrentView('NOTIFICATIONS'); }} />;
+        return <MarketWatch user={user} onViewPrices={() => setCurrentView('PRICES')} onOpenRequests={() => setCurrentView('REQUESTS')} onOpenNotifications={() => { setNotifBack('MARKET'); setCurrentView('NOTIFICATIONS'); }} />;
       case 'MACHINERY':
         return <MachineryScreen user={user} onOpenBookings={() => setCurrentView('BOOKINGS')} />;
       case 'PRICES':
@@ -329,6 +330,8 @@ export default function App() {
         );
       case 'DEALS':
         return <DealsScreen user={user} />;
+      case 'REQUESTS':
+        return <RequestsScreen user={user} onBack={() => setCurrentView('MARKET')} />;
       case 'BOOKINGS':
         return <BookingsScreen user={user} onBack={() => setCurrentView('MACHINERY')} />;
       case 'DASHBOARD':
