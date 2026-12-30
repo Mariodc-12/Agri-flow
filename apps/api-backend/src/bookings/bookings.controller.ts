@@ -43,3 +43,13 @@ export class BookingsController {
     return this.bookings.complete(userId, id);
   }
 }
+
+@Controller('admin/bookings')
+export class BookingsAdminController {
+  constructor(private readonly bookings: BookingsService) {}
+
+  @Get()
+  list(@CurrentUser() adminId: string) {
+    return this.bookings.adminList(adminId);
+  }
+}

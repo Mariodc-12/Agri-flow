@@ -7,7 +7,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 
-type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'transactions' | 'payments' | 'payouts' | 'disputes' | 'support' | 'verification' | 'audit';
+type Page = 'overview' | 'users' | 'listings' | 'machinery' | 'bookings' | 'transactions' | 'payments' | 'payouts' | 'disputes' | 'support' | 'verification' | 'audit';
 type User = { id: string; name: string; email?: string; username?: string; phone: string; location: string; accountType?: 'BUYER' | 'FARMER' | 'BOTH'; isAdmin: boolean; isSuspended?: boolean; suspensionReason?: string | null; kycStatus: string; createdAt: string };
 type Row = Record<string, any>;
 type Overview = {
@@ -23,6 +23,7 @@ const nav: { id: Page; label: string; icon: typeof LayoutDashboard }[] = [
   { id: 'users', label: 'People', icon: Users },
   { id: 'listings', label: 'Produce listings', icon: Package },
   { id: 'machinery', label: 'Machinery', icon: Tractor },
+  { id: 'bookings', label: 'Rental bookings', icon: Tractor },
   { id: 'transactions', label: 'Transactions', icon: CreditCard },
   { id: 'payments', label: 'Payments', icon: Wallet },
   { id: 'payouts', label: 'Payouts & refunds', icon: CircleDollarSign },
@@ -146,7 +147,7 @@ function App() {
         setOverview(data); setLastUpdated(new Date());
       } else {
         const endpoint: Record<Exclude<Page, 'overview'>, string> = {
-          users: 'users', listings: 'listings', machinery: 'machinery', transactions: 'transactions', payments: 'payments', payouts: 'settlements', disputes: 'disputes', support: 'support', verification: 'verifications', audit: 'audit-logs',
+          users: 'users', listings: 'listings', machinery: 'machinery', bookings: 'bookings', transactions: 'transactions', payments: 'payments', payouts: 'settlements', disputes: 'disputes', support: 'support', verification: 'verifications', audit: 'audit-logs',
         };
         const data = await request('/admin/' + endpoint[target] + (search ? '?q=' + encodeURIComponent(search) : ''));
         setRows(data); setLastUpdated(new Date());
@@ -487,11 +488,19 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Deal', render: r => <div><b>{r.crop}</b><small className="cell-sub">{money(r.amount)}</small></div> },
       { label: 'Buyer', render: r => <div><b>{r.buyer?.name}</b><small className="cell-sub">{r.buyer?.phone}</small></div> },
       { label: 'Farmer', render: r => <div><b>{r.farmer?.name}</b><small className="cell-sub">{r.farmer?.phone}</small></div> },
-      { label: 'Problem reported', render: r => r.disputeReason || '—' },
+      { label: 'Problem reported', render: r => <div>{r.disputeReason || '—'}{(r.disputeImages || []).length > 0 && <small className="cell-sub">{(r.disputeImages as string[]).map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" style={{ marginRight: 8 }}>Photo {i + 1}</a>)}</small>}</div> },
       { label: 'Status', render: r => <Status value={r.disputeStatus} /> },
       { label: 'Decision', render: r => r.disputeStatus === 'OPEN'
         ? <div style={{ display: 'flex', gap: 6 }}><button className="approve-btn" onClick={() => onMoney('release', r)}>Pay farmer</button><button className="reject-btn" onClick={() => onMoney('refund', r)}>Refund buyer</button></div>
         : <span className="cell-sub">{r.disputeNote || '—'}</span> },
+    ] },
+    bookings: { search: 'Machinery rental requests', columns: [
+      { label: 'Equipment', render: r => <div><b>{r.equipmentName || '—'}</b><small className="cell-sub">{r.units} unit(s)</small></div> },
+      { label: 'Renter', render: r => <div><b>{r.renter?.name || '—'}</b><small className="cell-sub">{r.renter?.phone}</small></div> },
+      { label: 'Owner', render: r => <div><b>{r.owner?.name || '—'}</b><small className="cell-sub">{r.owner?.phone}</small></div> },
+      { label: 'Dates', render: r => date(r.startDate) + ' – ' + date(r.endDate) },
+      { label: 'Total', render: r => money(r.totalAmount) },
+      { label: 'Status', render: r => <Status value={r.status} /> },
     ] },
     support: { search: 'Messages from users', columns: [
       { label: 'From', render: r => <div><b>{r.name}</b><small className="cell-sub">{r.contact}</small></div> },

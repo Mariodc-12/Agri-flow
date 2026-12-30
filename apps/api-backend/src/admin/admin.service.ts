@@ -1,3 +1,4 @@
+import { deleteImages } from '../payments/cloudinary';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { createHash } from 'crypto';
@@ -196,6 +197,11 @@ export class AdminService {
     if (deals > 0) {
       throw new BadRequestException('This account has deal history, so it cannot be deleted. Suspend it instead.');
     }
+    const [products, machines] = await Promise.all([
+      this.prisma.product.findMany({ where: { farmerId: userId }, select: { images: true } }),
+      this.prisma.equipment.findMany({ where: { ownerId: userId }, select: { images: true } }),
+    ]);
+    const photos = [target.avatarUrl, ...products.flatMap((x) => x.images), ...machines.flatMap((x) => x.images)];
     await this.prisma.$transaction(async (tx) => {
       await tx.notification.deleteMany({ where: { farmerId: userId } });
       await tx.passwordResetToken.deleteMany({ where: { farmerId: userId } });
@@ -211,6 +217,7 @@ export class AdminService {
         },
       });
     });
+    void deleteImages(photos);
     return { deleted: true };
   }
 

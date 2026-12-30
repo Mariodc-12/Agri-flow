@@ -172,4 +172,18 @@ export class BookingsService {
     if (claimed.count !== 1) throw new BadRequestException('Only a confirmed booking that has started can be completed.');
     return { status: 'COMPLETED' };
   }
+
+  async adminList(adminId: string) {
+    const admin = await this.prisma.farmer.findUnique({ where: { id: adminId }, select: { isAdmin: true } });
+    if (!admin?.isAdmin) throw new ForbiddenException('Administrator access required.');
+    const rows = await this.prisma.equipmentBooking.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
+    const equipment = await this.prisma.equipment.findMany({ where: { id: { in: rows.map((r) => r.equipmentId) } }, select: { id: true, name: true } });
+    const people = await this.prisma.farmer.findMany({
+      where: { id: { in: [...new Set(rows.flatMap((r) => [r.renterId, r.ownerId]))] } },
+      select: { id: true, name: true, phone: true },
+    });
+    const eq = new Map(equipment.map((e) => [e.id, e.name]));
+    const who = new Map(people.map((p) => [p.id, p]));
+    return rows.map((r) => ({ ...r, equipmentName: eq.get(r.equipmentId) ?? null, renter: who.get(r.renterId) ?? null, owner: who.get(r.ownerId) ?? null }));
+  }
 }
