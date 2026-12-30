@@ -160,6 +160,11 @@ export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpe
 
   const renderInventoryItem = ({ item }: any) => {
     const statusTheme = getStatusStyle(item.status);
+    const statusLabel = (item.status || 'Active')
+      .replace(/^RESERVED_/, '')
+      .replace(/_/g, ' ')
+      .toLowerCase()
+      .replace(/\b\w/g, (letter: string) => letter.toUpperCase());
     const isAvailable = item.status?.toUpperCase() === 'AVAILABLE';
 
     return (
@@ -176,7 +181,7 @@ export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpe
           </View>
           <View style={[styles.statusBadge, { backgroundColor: statusTheme.bg }]}>
             <Text style={[styles.statusText, { color: statusTheme.text }]}>
-              {item.status || 'Active'}
+              {statusLabel}
             </Text>
           </View>
         </View>
@@ -523,8 +528,10 @@ const styles = StyleSheet.create({
   },
   inventoryTopRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
     alignItems: 'center',
+    rowGap: 8,
   },
   inventoryThumb: {
     width: 48,
@@ -535,7 +542,8 @@ const styles = StyleSheet.create({
   },
   inventoryMain: {
     flex: 1,
-    marginRight: 10
+    minWidth: 120,
+    marginRight: 10,
   },
   inventoryName: { 
     fontSize: 16, 
@@ -556,14 +564,18 @@ const styles = StyleSheet.create({
   },
   statusBadge: { 
     paddingHorizontal: 10, 
-    paddingVertical: 5, 
-    borderRadius: 8 
+    paddingVertical: 6, 
+    borderRadius: 8,
+    flexShrink: 0,
+    maxWidth: '100%',
   },
   statusText: { 
     fontSize: 11, 
     fontWeight: '800',
     textTransform: 'uppercase',
-    letterSpacing: 0.5
+    letterSpacing: 0.5,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   inventoryActions: {
     flexDirection: 'row',
