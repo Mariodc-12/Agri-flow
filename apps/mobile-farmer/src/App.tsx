@@ -291,6 +291,7 @@ export default function App() {
           onLoginSuccess={handleLogin}
           onRegisterPress={() => setAuthView('REGISTER')}
           onForgotPasswordPress={() => setAuthView('FORGOT')}
+          onWelcomePress={() => setAuthView('WELCOME')}
         />
       );
     }
@@ -298,6 +299,7 @@ export default function App() {
       <RegisterScreen
         onRegisterSuccess={handleRegister}
         onLoginPress={() => setAuthView('LOGIN')}
+        onWelcomePress={() => setAuthView('WELCOME')}
         onOpenLegal={(k) => setLegalKind(k)}
       />
     );
