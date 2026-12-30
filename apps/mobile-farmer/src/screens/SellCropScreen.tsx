@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getPin, Pin } from '../lib/location';
 import BrandLogo from '../components/BrandLogo';
 import { 
   View, 
@@ -32,6 +33,8 @@ interface SellProps {
 const UNITS = ['Bags', 'Kg', 'Tons', 'Crates', 'Baskets'];
 
 export default function SellCropScreen({ user, onSuccess, onCancel, onVerify }: SellProps) {
+  const [pin, setPin] = useState<Pin | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
   const [listingType, setListingType] = useState<'produce' | 'machinery'>('produce');
   const [equipmentName, setEquipmentName] = useState('');
   const [equipmentType, setEquipmentType] = useState('Tractor');
@@ -212,6 +215,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel, onVerify }: 
           location: user.location,
           farmerId: user.id,
           images: imageUrls,
+          ...(pin ? { lat: pin.lat, lng: pin.lng } : {}),
         }),
       });
 
@@ -295,6 +299,26 @@ export default function SellCropScreen({ user, onSuccess, onCancel, onVerify }: 
             <Text style={styles.locationBannerText}>📍 Listing Location: </Text>
             <Text style={styles.locationBannerValue}>{user.location || 'Nigeria'}</Text>
           </View>
+
+          {listingType === 'produce' && (
+            <TouchableOpacity
+              style={[styles.pinBtn, pin && styles.pinBtnOn]}
+              activeOpacity={0.8}
+              disabled={pinBusy}
+              onPress={async () => {
+                if (pin) return setPin(null);
+                setPinBusy(true);
+                const p = await getPin();
+                setPinBusy(false);
+                if (!p) return showAlert('Location needed', 'Allow location access to add a map pin, or publish without one.');
+                setPin(p);
+              }}
+            >
+              <Text style={[styles.pinBtnText, pin && styles.pinBtnTextOn]}>
+                {pinBusy ? 'Finding you…' : pin ? '✓ Map pin added (tap to remove). Buyers see only the rough area.' : '📌 Add a map pin so nearby buyers find you (optional)'}
+              </Text>
+            </TouchableOpacity>
+          )}
 
           {/* Form */}
           <View style={styles.form}>
@@ -538,6 +562,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 20
   },
+  pinBtn: { marginTop: -12, marginBottom: 20, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: '#DCE5DF', backgroundColor: '#fff' },
+  pinBtnOn: { backgroundColor: '#E6F4EC', borderColor: '#236B4C' },
+  pinBtnText: { color: '#334155', fontWeight: '600', fontSize: 13 },
+  pinBtnTextOn: { color: '#1B4D3E' },
   locationBanner: {
     flexDirection: 'row',
     alignItems: 'center',

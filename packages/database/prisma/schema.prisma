@@ -24,6 +24,8 @@ model Product {
   location     String
   status       String        @default("AVAILABLE")
   images       String[]      @default([])
+  lat          Float?
+  lng          Float?
   createdAt    DateTime      @default(now())
   farmerId     String
   farmer       Farmer        @relation(fields: [farmerId], references: [id])
@@ -246,4 +248,49 @@ model PasswordResetToken {
   createdAt DateTime @default(now())
 
   @@index([farmerId, expiresAt])
+}
+
+model PriceAlert {
+  id              String    @id @default(uuid())
+  userId          String
+  crop            String
+  direction       String
+  target          Float
+  active          Boolean   @default(true)
+  lastTriggeredAt DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([crop, active])
+  @@index([userId])
+}
+
+model BuyRequest {
+  id        String            @id @default(uuid())
+  buyerId   String
+  crop      String
+  quantity  Float
+  unit      String
+  maxPrice  Float?
+  location  String
+  note      String?
+  status    String            @default("OPEN")
+  expiresAt DateTime
+  createdAt DateTime          @default(now())
+  replies   BuyRequestReply[]
+
+  @@index([status, createdAt])
+  @@index([buyerId])
+}
+
+model BuyRequestReply {
+  id        String     @id @default(uuid())
+  requestId String
+  farmerId  String
+  price     Float
+  message   String?
+  productId String?
+  createdAt DateTime   @default(now())
+  request   BuyRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, farmerId])
 }

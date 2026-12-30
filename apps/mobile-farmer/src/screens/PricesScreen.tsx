@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PriceAlerts from '../components/PriceAlerts';
 import BrandLogo from '../components/BrandLogo';
 import {
   View,
@@ -136,6 +137,8 @@ export default function PricesScreen({ user, onBack }: PricesScreenProps) {
           <Text style={styles.searchButtonText}>Check</Text>
         </TouchableOpacity>
       </View>
+
+      <PriceAlerts />
 
       {loading ? (
         <View style={styles.center}>
