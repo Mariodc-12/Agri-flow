@@ -18,7 +18,7 @@ s = re.sub(r'<link[^>]+rel="(shortcut )?icon"[^>]*>', '', s)
 tags = ('<link rel="icon" type="image/png" href="/favicon.png">'
         '<link rel="apple-touch-icon" href="/apple-touch-icon.png">'
         '<link rel="manifest" href="/manifest.json">'
-        '<meta name="theme-color" content="#236B4C">'
+        '<meta name="theme-color" content="#DFF7E7">'
         '<meta name="apple-mobile-web-app-capable" content="yes">'
         '<meta name="apple-mobile-web-app-title" content="AgriFlow">')
 s = s.replace('</head>', tags + '</head>', 1)
