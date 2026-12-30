@@ -27,9 +27,10 @@ interface RegisterProps {
   onOpenLegal?: (kind: 'terms' | 'privacy') => void;
   onRegisterSuccess: (data: RegisterData) => Promise<void>;
   onLoginPress: () => void;
+  onWelcomePress: () => void;
 }
 
-export default function RegisterScreen({ onRegisterSuccess, onLoginPress, onOpenLegal }: RegisterProps) {
+export default function RegisterScreen({ onRegisterSuccess, onLoginPress, onOpenLegal, onWelcomePress }: RegisterProps) {
   const [name, setName] = useState('');
   const [location, setLocation] = useState('');
   const [phone, setPhone] = useState('');
@@ -95,6 +96,9 @@ export default function RegisterScreen({ onRegisterSuccess, onLoginPress, onOpen
     >
       <ScrollView contentContainerStyle={styles.scrollContainer}>
         <View style={styles.card}>
+          <TouchableOpacity onPress={onWelcomePress} style={styles.backHome} disabled={loading}>
+            <Text style={styles.backHomeText}>← Back to AgriFlow home</Text>
+          </TouchableOpacity>
           {/* Header Section */}
           <View style={styles.header}>
             <View style={styles.brandLogoWrap}>
@@ -274,6 +278,8 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 10,
   },
+  backHome: { alignSelf: 'flex-start', marginBottom: 18, paddingVertical: 4 },
+  backHomeText: { color: '#236B4C', fontSize: 12, fontWeight: '700' },
   header: {
     alignItems: 'center',
     marginBottom: 32,
