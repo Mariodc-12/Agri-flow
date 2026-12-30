@@ -209,7 +209,7 @@ export default function MachineryScreen({ user, onOpenBookings }: MachineryScree
           visibleEquipment.map((item) => (
             <View key={item.id} style={styles.equipmentCard}>
               {Array.isArray(item.images) && item.images[0] ? (
-                <Image source={{ uri: item.images[0] }} style={styles.equipmentImage} resizeMode="cover" />
+                <Image source={{ uri: item.images[0] }} style={styles.equipmentImage} resizeMode="contain" />
               ) : (
                 <View style={styles.equipmentImageFallback}><Text style={styles.equipmentImageMark}>AF</Text></View>
               )}
@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
   resetButton: { marginTop: 15, paddingVertical: 9, paddingHorizontal: 13, backgroundColor: COLORS.deep, borderRadius: 7 },
   resetButtonText: { color: COLORS.white, fontSize: 11, fontWeight: '700' },
   equipmentCard: { backgroundColor: COLORS.white, borderRadius: 13, borderWidth: 1, borderColor: COLORS.line, overflow: 'hidden', marginBottom: 13 },
-  equipmentImage: { width: '100%', height: 150, backgroundColor: COLORS.pale },
+  equipmentImage: { width: '100%', height: 200, backgroundColor: COLORS.pale },
   equipmentImageFallback: { height: 110, backgroundColor: '#E7F0E9', alignItems: 'center', justifyContent: 'center' },
   equipmentImageMark: { color: COLORS.deep, fontSize: 18, fontWeight: '800' },
   equipmentBody: { padding: 14 },
