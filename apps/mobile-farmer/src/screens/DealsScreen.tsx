@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useT } from '../i18n';
 import BrandLogo from '../components/BrandLogo';
 import RateSeller from '../components/RateSeller';
 import PaymentSheet from '../components/PaymentSheet';
@@ -32,6 +33,7 @@ const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 const TABS = ['All Deals', 'Pending Offers', 'Awaiting Payment', 'Completed'];
 
 export default function DealsScreen({ user }: { user: any }) {
+  const t = useT();
   const [deals, setDeals] = useState<any[]>([]);
   const [filteredDeals, setFilteredDeals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -305,7 +307,7 @@ export default function DealsScreen({ user }: { user: any }) {
             }}
             activeOpacity={0.7}
           >
-            <Text style={styles.contactBtnText}>📞 Contact</Text>
+            <Text style={styles.contactBtnText}>📞 {t('Contact')}</Text>
           </TouchableOpacity>
 
           {/* Pending offer: whoever did not set the current price answers; the other can withdraw */}
@@ -314,11 +316,11 @@ export default function DealsScreen({ user }: { user: any }) {
             return myTurn ? (
               <>
                 <TouchableOpacity style={styles.rejectBtn} onPress={() => handleRejectOffer(item.id)} activeOpacity={0.8}>
-                  <Text style={styles.rejectBtnText}>Decline</Text>
+                  <Text style={styles.rejectBtnText}>{t('Decline')}</Text>
                 </TouchableOpacity>
                 <CounterOffer dealId={item.id} asking={item.product?.price ?? item.totalAmount} onDone={fetchDeals} />
                 <TouchableOpacity style={styles.completeBtn} onPress={() => handleAcceptOffer(item.id)} activeOpacity={0.8}>
-                  <Text style={styles.completeBtnText}>Accept ₦{Math.round(item.totalAmount).toLocaleString('en-NG')}</Text>
+                  <Text style={styles.completeBtnText}>{t('Accept')} ₦{Math.round(item.totalAmount).toLocaleString('en-NG')}</Text>
                 </TouchableOpacity>
               </>
             ) : (
@@ -327,7 +329,7 @@ export default function DealsScreen({ user }: { user: any }) {
                   <Text style={styles.waitingChipText}>Waiting for the {isBuyer ? 'seller' : 'buyer'}…</Text>
                 </View>
                 <TouchableOpacity style={styles.rejectBtn} onPress={() => handleRejectOffer(item.id)} activeOpacity={0.8}>
-                  <Text style={styles.rejectBtnText}>Withdraw</Text>
+                  <Text style={styles.rejectBtnText}>{t('Withdraw')}</Text>
                 </TouchableOpacity>
               </>
             );
@@ -411,7 +413,7 @@ export default function DealsScreen({ user }: { user: any }) {
         <BrandLogo />
         <View style={styles.headingRow}>
           <View style={styles.headingCopy}>
-            <Text style={styles.title}>Your Deals 🤝</Text>
+            <Text style={styles.title}>{t('Your Deals')} 🤝</Text>
             <Text style={styles.subtitle}>Track offers, payment status and purchase history</Text>
           </View>
           <View style={styles.dealBadge}>
@@ -436,7 +438,7 @@ export default function DealsScreen({ user }: { user: any }) {
               activeOpacity={0.7}
             >
               <Text style={[styles.tabText, isActive && styles.activeTabText]}>
-                {tab}
+                {t(tab)}
               </Text>
             </TouchableOpacity>
           );

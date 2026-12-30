@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 // Tractor photo: Sasu photography, Wikimedia Commons, CC BY-SA 4.0.
+import { useT } from '../i18n';
 import Avatar from '../components/Avatar';
 import RatingLine from '../components/RatingLine';
 import BrandLogo from '../components/BrandLogo';
@@ -50,6 +51,7 @@ const EQUIPMENT_TYPES = [
 ];
 
 export default function MachineryScreen({ user, onOpenBookings }: MachineryScreenProps) {
+  const t = useT();
   const [bookingFor, setBookingFor] = useState<any | null>(null);
   const [query, setQuery] = useState('');
   const [equipment, setEquipment] = useState<any[]>([]);
@@ -110,7 +112,7 @@ export default function MachineryScreen({ user, onOpenBookings }: MachineryScree
           <BrandLogo compact />
           {onOpenBookings && (
             <TouchableOpacity style={{ backgroundColor: COLORS.deep, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 }} onPress={onOpenBookings} accessibilityRole="button" accessibilityLabel="My bookings">
-              <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 13 }}>My bookings</Text>
+              <Text style={{ color: COLORS.white, fontWeight: '700', fontSize: 13 }}>{t('My bookings')}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -162,7 +164,7 @@ export default function MachineryScreen({ user, onOpenBookings }: MachineryScree
         </View>
 
         <View style={styles.sectionHeading}>
-          <Text style={styles.sectionTitle}>What do you need?</Text>
+          <Text style={styles.sectionTitle}>{t('What do you need?')}</Text>
           <Text style={styles.sectionNote}>Choose equipment type</Text>
         </View>
 
@@ -194,7 +196,7 @@ export default function MachineryScreen({ user, onOpenBookings }: MachineryScree
         </View>
 
         <View style={styles.listingHeader}>
-          <Text style={styles.sectionTitle}>Available for rent</Text>
+          <Text style={styles.sectionTitle}>{t('Available for rent')}</Text>
           <Text style={styles.comingSoon}>{loading ? 'Loading' : visibleEquipment.length + ' listings'}</Text>
         </View>
 
@@ -238,7 +240,7 @@ export default function MachineryScreen({ user, onOpenBookings }: MachineryScree
                       Linking.openURL('tel:' + item.owner.phone).catch(() => Alert.alert('Unable to call', 'Please try again.'));
                     }}
                   >
-                    <Text style={styles.contactOwnerText}>Contact owner</Text>
+                    <Text style={styles.contactOwnerText}>{t('Contact owner')}</Text>
                   </TouchableOpacity>
                   {item.ownerId !== user.id && (
                     <TouchableOpacity style={[styles.contactOwnerButton, { marginLeft: 6, backgroundColor: COLORS.green }]} onPress={() => setBookingFor(item)} accessibilityLabel={'Book ' + item.name}>

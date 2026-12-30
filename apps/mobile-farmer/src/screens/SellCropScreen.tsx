@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useT } from '../i18n';
 import { getPin, Pin } from '../lib/location';
 import BrandLogo from '../components/BrandLogo';
 import { 
@@ -33,6 +34,7 @@ interface SellProps {
 const UNITS = ['Bags', 'Kg', 'Tons', 'Crates', 'Baskets'];
 
 export default function SellCropScreen({ user, onSuccess, onCancel, onVerify }: SellProps) {
+  const t = useT();
   const [pin, setPin] = useState<Pin | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
   const [listingType, setListingType] = useState<'produce' | 'machinery'>('produce');
@@ -285,11 +287,11 @@ export default function SellCropScreen({ user, onSuccess, onCancel, onVerify }: 
 
           <View style={styles.listingMode}>
             <TouchableOpacity style={[styles.modeOption, listingType === 'produce' && styles.modeOptionActive]} onPress={() => setListingType('produce')} activeOpacity={0.8}>
-              <Text style={[styles.modeTitle, listingType === 'produce' && styles.modeTitleActive]}>Sell produce</Text>
+              <Text style={[styles.modeTitle, listingType === 'produce' && styles.modeTitleActive]}>{t('Sell produce')}</Text>
               <Text style={[styles.modeDetail, listingType === 'produce' && styles.modeDetailActive]}>Crops and harvests</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.modeOption, listingType === 'machinery' && styles.modeOptionActive]} onPress={() => setListingType('machinery')} activeOpacity={0.8}>
-              <Text style={[styles.modeTitle, listingType === 'machinery' && styles.modeTitleActive]}>Rent machinery</Text>
+              <Text style={[styles.modeTitle, listingType === 'machinery' && styles.modeTitleActive]}>{t('Rent machinery')}</Text>
               <Text style={[styles.modeDetail, listingType === 'machinery' && styles.modeDetailActive]}>Equipment and vehicles</Text>
             </TouchableOpacity>
           </View>
@@ -345,7 +347,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel, onVerify }: 
                 {photos.length < MAX_PHOTOS && (
                   <TouchableOpacity style={styles.addPhotoButton} onPress={handlePickPhotos} activeOpacity={0.7}>
                     <Text style={styles.addPhotoIcon}>📷</Text>
-                    <Text style={styles.addPhotoText}>Add Photo</Text>
+                    <Text style={styles.addPhotoText}>{t('Add Photo')}</Text>
                   </TouchableOpacity>
                 )}
               </ScrollView>
@@ -398,7 +400,7 @@ export default function SellCropScreen({ user, onSuccess, onCancel, onVerify }: 
               <>
             {/* Produce Name */}
             <View style={styles.inputGroup}>
-              <Text style={styles.label}>Crop Name</Text>
+              <Text style={styles.label}>{t('Crop Name')}</Text>
               <View style={[
                 styles.inputWrapper, 
                 focusedInput === 'crop' && styles.inputWrapperFocused

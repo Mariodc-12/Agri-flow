@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { I18nProvider, useT } from './i18n';
 import {
   StyleSheet,
   View,
@@ -76,7 +77,8 @@ function NavigationIcon({ kind, active }: NavigationIconProps) {
   );
 }
 
-export default function App() {
+function AppInner() {
+  const t = useT();
   const [isReady, setIsReady] = useState(false);
   const [isRegistered, setIsRegistered] = useState(false);
   const [authView, setAuthView] = useState<AuthView>('WELCOME');
@@ -372,13 +374,13 @@ export default function App() {
       <View style={styles.navBar}>
         <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('MARKET')} accessibilityRole="button" accessibilityLabel="Market">
           <NavigationIcon kind="market" active={currentView === 'MARKET'} />
-          <Text style={[styles.navText, currentView === 'MARKET' && styles.activeText]}>Market</Text>
+          <Text style={[styles.navText, currentView === 'MARKET' && styles.activeText]}>{t('Market')}</Text>
           {currentView === 'MARKET' && <View style={styles.activeDot} />}
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('DEALS')} accessibilityRole="button" accessibilityLabel="Deals">
           <Text style={[styles.navIcon, currentView === 'DEALS' && styles.activeNav]}>⇄</Text>
-          <Text style={[styles.navText, currentView === 'DEALS' && styles.activeText]}>Deals</Text>
+          <Text style={[styles.navText, currentView === 'DEALS' && styles.activeText]}>{t('Deals')}</Text>
           {currentView === 'DEALS' && <View style={styles.activeDot} />}
         </TouchableOpacity>
 
@@ -386,18 +388,18 @@ export default function App() {
           <View style={[styles.sellButtonContainer, currentView === 'SELL' && styles.sellButtonActive]}>
             <Text style={styles.sellButtonIcon}>+</Text>
           </View>
-          <Text style={[styles.navText, currentView === 'SELL' && styles.activeText]}>Sell</Text>
+          <Text style={[styles.navText, currentView === 'SELL' && styles.activeText]}>{t('Sell')}</Text>
         </TouchableOpacity>}
 
         <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('MACHINERY')} accessibilityRole="button" accessibilityLabel="Machinery">
           <Text style={[styles.navIcon, currentView === 'MACHINERY' && styles.activeNav]}>⚙</Text>
-          <Text style={[styles.navText, currentView === 'MACHINERY' && styles.activeText]}>Machinery</Text>
+          <Text style={[styles.navText, currentView === 'MACHINERY' && styles.activeText]}>{t('Machinery')}</Text>
           {currentView === 'MACHINERY' && <View style={styles.activeDot} />}
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.navItem} onPress={() => setCurrentView('PROFILE')} accessibilityRole="button" accessibilityLabel="Profile">
           <NavigationIcon kind="profile" active={currentView === 'PROFILE'} />
-          <Text style={[styles.navText, currentView === 'PROFILE' && styles.activeText]}>Profile</Text>
+          <Text style={[styles.navText, currentView === 'PROFILE' && styles.activeText]}>{t('Profile')}</Text>
           {currentView === 'PROFILE' && <View style={styles.activeDot} />}
         </TouchableOpacity>
       </View>
@@ -498,3 +500,11 @@ const styles = StyleSheet.create({
     lineHeight: 32,
   },
 });
+
+export default function App() {
+  return (
+    <I18nProvider>
+      <AppInner />
+    </I18nProvider>
+  );
+}

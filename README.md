@@ -73,6 +73,13 @@ produce; it is rounded to about 1 km, and buyers can sort by "Near me" (listings
 Buyer requests: buyers post what they need; verified farmers reply with a price and the buyer sees their phone number
 to call. Requests close after 30 days, 5 open per buyer.
 
+## Languages
+
+English, Hausa, Yoruba and Igbo. Pick one in Profile or on the login screen; it is remembered on the phone. The main screens
+(navigation, market, deals, machinery, sell, profile menu, login) are translated. Anything not yet translated shows in
+English. To add a string, wrap it as `t('English text')` and add it to `apps/mobile-farmer/src/i18n.tsx`.
+**The translations are a first draft: have native speakers review them before launch.**
+
 ## Delivery, dashboard and support
 
 After payment the seller can set a delivery date and tap "Mark as delivered". The buyer gets a reminder after 48 hours and
