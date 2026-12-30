@@ -13,10 +13,13 @@ interface Props {
   /** UNPAID, or PENDING_CONFIRMATION while an admin checks a bank transfer. */
   paymentStatus: string;
   onChanged: () => void;
+  /** Machinery rentals pay through /payments/bookings/:id instead of /payments/:id. */
+  rental?: boolean;
 }
 
 /** Buyer chooses how to pay: Paystack, Flutterwave or bank transfer. Methods without keys stay hidden. */
-export default function PaymentSheet({ dealId, amount, paymentStatus, onChanged }: Props) {
+export default function PaymentSheet({ dealId, amount, paymentStatus, onChanged, rental }: Props) {
+  const base = rental ? `/payments/bookings/${dealId}` : `/payments/${dealId}`;
   const [methods, setMethods] = useState<{ paystack: boolean; flutterwave: boolean; bankTransfer: boolean } | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -34,7 +37,7 @@ export default function PaymentSheet({ dealId, amount, paymentStatus, onChanged 
 
   useEffect(() => {
     if (!pendingTransfer) return;
-    fetch(`${API_BASE_URL}/payments/${dealId}/bank-transfer`)
+    fetch(`${API_BASE_URL}${base}/bank-transfer`)
       .then((r) => r.json())
       .then((d) => { if (d?.bank) { setBank(d.bank); setReference(d.pendingReference); } })
       .catch(() => {});
@@ -48,7 +51,7 @@ export default function PaymentSheet({ dealId, amount, paymentStatus, onChanged 
   const payOnline = async (provider: 'PAYSTACK' | 'FLUTTERWAVE') => {
     setBusy(provider);
     try {
-      const res = await fetch(`${API_BASE_URL}/payments/${dealId}/checkout`, {
+      const res = await fetch(`${API_BASE_URL}${base}/checkout`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ provider }),
@@ -82,7 +85,7 @@ export default function PaymentSheet({ dealId, amount, paymentStatus, onChanged 
   const openTransfer = async () => {
     setBusy('BANK');
     try {
-      const res = await fetch(`${API_BASE_URL}/payments/${dealId}/bank-transfer`);
+      const res = await fetch(`${API_BASE_URL}${base}/bank-transfer`);
       if (!res.ok) return say('Bank transfer', await failMsg(res, 'Bank transfer is not available.'));
       const d = await res.json();
       setBank(d.bank);
@@ -114,7 +117,7 @@ export default function PaymentSheet({ dealId, amount, paymentStatus, onChanged 
           return say('Receipt', e?.message || 'Receipt upload failed.');
         }
       }
-      const res = await fetch(`${API_BASE_URL}/payments/${dealId}/bank-transfer`, {
+      const res = await fetch(`${API_BASE_URL}${base}/bank-transfer`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ senderName: sender, receiptPublicId }),

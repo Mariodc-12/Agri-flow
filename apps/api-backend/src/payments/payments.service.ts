@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
@@ -11,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notifications/notification.service';
 import { SmsService } from '../notifications/sms.service';
 import { signedImageTicket, verifiedImageUrl } from './cloudinary';
+import { RentalPaymentsService } from './rental-payments.service';
 import {
   bankTransferDetails,
   CardProvider,
@@ -47,6 +49,7 @@ export class PaymentsService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationService,
     private readonly sms: SmsService,
+    @Optional() private readonly rentals?: RentalPaymentsService,
   ) {}
 
   // ---------- helpers ----------
@@ -143,6 +146,11 @@ export class PaymentsService {
     if (!payment || (payment.method !== 'PAYSTACK' && payment.method !== 'FLUTTERWAVE')) {
       throw new NotFoundException('Payment not found.');
     }
+    if (payment.kind === 'BOOKING') {
+      const booking = await this.prisma.equipmentBooking.findUnique({ where: { id: payment.transactionId } });
+      if (!booking || booking.renterId !== userId) throw new ForbiddenException('This payment belongs to another account.');
+      return this.reconcile(payment.reference);
+    }
     const deal = await this.prisma.transaction.findUnique({ where: { id: payment.transactionId } });
     if (!deal || deal.buyerId !== userId) throw new ForbiddenException('This payment belongs to another account.');
     return this.reconcile(payment.reference);
@@ -152,15 +160,15 @@ export class PaymentsService {
   async reconcile(reference: string) {
     const payment = await this.prisma.payment.findUnique({ where: { reference } });
     if (!payment) return { status: 'UNKNOWN' };
-    if (payment.status !== 'INITIATED') return { status: payment.status, transactionId: payment.transactionId };
+    if (payment.status !== 'INITIATED') return { status: payment.status, transactionId: payment.transactionId, kind: payment.kind };
     let v: VerifiedPayment;
     try {
       v = payment.method === 'PAYSTACK' ? await paystackVerify(reference) : await flutterwaveVerify(reference);
     } catch (e: any) {
       this.log.warn(`Verify ${reference} failed: ${e?.message}`);
-      return { status: 'PENDING', transactionId: payment.transactionId };
+      return { status: 'PENDING', transactionId: payment.transactionId, kind: payment.kind };
     }
-    if (!v.paid) return { status: 'PENDING', transactionId: payment.transactionId };
+    if (!v.paid) return { status: 'PENDING', transactionId: payment.transactionId, kind: payment.kind };
     if (v.currency !== 'NGN' || Math.abs(v.amountNaira - payment.amount) > 0.5) {
       await this.prisma.payment.updateMany({
         where: { id: payment.id, status: 'INITIATED' },
@@ -173,8 +181,10 @@ export class PaymentsService {
       await this.notifyAdmins(`A payment (${reference}) does not match the deal amount and needs review.`, 'PAYMENT_ATTENTION');
       return { status: 'AMOUNT_MISMATCH', transactionId: payment.transactionId };
     }
-    const status = await this.applyPaid(payment.id, ['INITIATED'], { providerRef: v.providerRef });
-    return { status, transactionId: payment.transactionId };
+    const status = payment.kind === 'BOOKING' && this.rentals
+      ? await this.rentals.applyPaid(payment.id, ['INITIATED'], { providerRef: v.providerRef })
+      : await this.applyPaid(payment.id, ['INITIATED'], { providerRef: v.providerRef });
+    return { status, transactionId: payment.transactionId, kind: payment.kind };
   }
 
   /**
@@ -318,7 +328,9 @@ export class PaymentsService {
     await this.assertAdmin(adminId);
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!payment || payment.method !== 'BANK_TRANSFER') throw new NotFoundException('Transfer not found.');
-    const result = await this.applyPaid(paymentId, ['PENDING_REVIEW'], { confirmedBy: adminId });
+    const result = payment.kind === 'BOOKING' && this.rentals
+      ? await this.rentals.applyPaid(paymentId, ['PENDING_REVIEW'], { confirmedBy: adminId })
+      : await this.applyPaid(paymentId, ['PENDING_REVIEW'], { confirmedBy: adminId });
     if (result === 'ALREADY_PROCESSED') throw new BadRequestException('This transfer was already handled.');
     await this.audit(adminId, 'BANK_TRANSFER_CONFIRMED', 'Payment', paymentId, { result, reference: payment.reference });
     return { status: result };
@@ -330,6 +342,11 @@ export class PaymentsService {
     if (text.length < 3) throw new BadRequestException('Give a short reason for the buyer.');
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!payment || payment.method !== 'BANK_TRANSFER') throw new NotFoundException('Transfer not found.');
+    if (payment.kind === 'BOOKING' && this.rentals) {
+      const r = await this.rentals.rejectTransfer(adminId, payment, text);
+      await this.audit(adminId, 'BANK_TRANSFER_REJECTED', 'Payment', paymentId, { reference: payment.reference, note: text });
+      return r;
+    }
     await this.prisma.$transaction(async (tx: any) => {
       const claimed = await tx.payment.updateMany({
         where: { id: paymentId, status: 'PENDING_REVIEW' },
@@ -402,7 +419,10 @@ export class PaymentsService {
       where: { id: transactionId },
       include: { product: { select: { crop: true } } },
     });
-    if (!deal) throw new NotFoundException('Deal not found.');
+    if (!deal) {
+      if (this.rentals) return this.rentals.resolveDispute(adminId, transactionId, decision, note);
+      throw new NotFoundException('Deal not found.');
+    }
     const release = d === 'RELEASE';
     await this.prisma.$transaction(async (tx: any) => {
       const claimed = await tx.transaction.updateMany({
@@ -442,7 +462,12 @@ export class PaymentsService {
       where: { id: transactionId },
       include: { product: { select: { crop: true } } },
     });
-    if (!deal) throw new NotFoundException('Deal not found.');
+    if (!deal) {
+      if (this.rentals && (await this.prisma.equipmentBooking.findUnique({ where: { id: transactionId }, select: { id: true } }))) {
+        return this.rentals.markSettled(adminId, transactionId, reference);
+      }
+      throw new NotFoundException('Deal not found.');
+    }
     const payout = ['PAYOUT_PENDING', 'PAYOUT_PROCESSING', 'PAYOUT_FAILED'].includes(deal.settlementStatus);
     if (!payout && !['REFUND_PENDING', 'REFUND_PROCESSING'].includes(deal.settlementStatus)) throw new BadRequestException('Nothing is waiting to be sent for this deal.');
     const claimed = await this.prisma.transaction.updateMany({
@@ -553,6 +578,7 @@ export class PaymentsService {
 
   /** Apply a transfer result (from our own call, a signed webhook or a status check). Safe to repeat. */
   async finishPayout(reference: string, state: TransferState, message?: string) {
+    if (reference.startsWith('agfpb-')) return this.rentals?.finishPayout(reference, state, message);
     if (!reference.startsWith('agfpo-')) return;
     const deal = await this.prisma.transaction.findFirst({
       where: { settlementReference: reference },
@@ -591,6 +617,7 @@ export class PaymentsService {
     const provider = payoutProvider();
     if (!provider) throw new BadRequestException('Automatic payouts are not set up.');
     const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId } });
+    if (!deal && this.rentals) return this.rentals.checkPayout(actor, transactionId);
     if (!deal || deal.settlementStatus !== 'PAYOUT_PROCESSING' || !deal.settlementReference) {
       throw new BadRequestException('This payout is not being processed.');
     }
@@ -602,6 +629,7 @@ export class PaymentsService {
 
   /** Runs on a timer: sends small payouts by itself when AUTO_PAYOUT=true and re-checks stuck ones. */
   async sweepPayouts() {
+    if (this.rentals) await this.rentals.sweep().catch((e: any) => this.log.warn('Rental sweep failed: ' + e?.message));
     if (!payoutProvider()) return;
     const stuck = await this.prisma.transaction.findMany({
       where: { settlementStatus: 'PAYOUT_PROCESSING', payoutStartedAt: { lt: new Date(Date.now() - 10 * 60 * 1000) } },
@@ -645,7 +673,11 @@ export class PaymentsService {
   async autoSettle(adminId: string, transactionId: string) {
     await this.assertAdmin(adminId);
     const deal = await this.prisma.transaction.findUnique({ where: { id: transactionId } });
-    if (!deal) throw new NotFoundException('Deal not found.');
+    if (!deal) {
+      const booking = this.rentals ? await this.prisma.equipmentBooking.findUnique({ where: { id: transactionId }, select: { settlementStatus: true } }) : null;
+      if (!booking) throw new NotFoundException('Deal not found.');
+      return booking.settlementStatus === 'REFUND_PENDING' ? this.rentals!.autoRefund(adminId, transactionId) : this.rentals!.sendPayout(adminId, transactionId);
+    }
     if (deal.settlementStatus === 'REFUND_PENDING') return this.autoRefundDeal(adminId, transactionId);
     return this.sendPayout(adminId, transactionId);
   }
@@ -704,12 +736,26 @@ export class PaymentsService {
       include: { product: { select: { crop: true } }, buyer: { select: { name: true, phone: true } } },
     });
     const byId = new Map(deals.map((d) => [d.id, d]));
-    return payments.map((p) => ({
-      ...p,
-      crop: byId.get(p.transactionId)?.product.crop ?? null,
-      buyerName: byId.get(p.transactionId)?.buyer.name ?? null,
-      buyerPhone: byId.get(p.transactionId)?.buyer.phone ?? null,
-    }));
+    const bookingIds = payments.filter((p) => p.kind === 'BOOKING').map((p) => p.transactionId);
+    const bookings = bookingIds.length ? await this.prisma.equipmentBooking.findMany({ where: { id: { in: bookingIds } } }) : [];
+    const gear = bookings.length ? await this.prisma.equipment.findMany({ where: { id: { in: bookings.map((b) => b.equipmentId) } }, select: { id: true, name: true } }) : [];
+    const renters = bookings.length ? await this.prisma.farmer.findMany({ where: { id: { in: bookings.map((b) => b.renterId) } }, select: { id: true, name: true, phone: true } }) : [];
+    const gearName = new Map(gear.map((g) => [g.id, g.name]));
+    const renterById = new Map(renters.map((r) => [r.id, r]));
+    const bookingById = new Map(bookings.map((b) => [b.id, b]));
+    return payments.map((p) => {
+      if (p.kind === 'BOOKING') {
+        const b = bookingById.get(p.transactionId);
+        const r = b ? renterById.get(b.renterId) : undefined;
+        return { ...p, crop: b ? `Rental: ${gearName.get(b.equipmentId) ?? 'equipment'}` : null, buyerName: r?.name ?? null, buyerPhone: r?.phone ?? null };
+      }
+      return {
+        ...p,
+        crop: byId.get(p.transactionId)?.product.crop ?? null,
+        buyerName: byId.get(p.transactionId)?.buyer.name ?? null,
+        buyerPhone: byId.get(p.transactionId)?.buyer.phone ?? null,
+      };
+    });
   }
 
   async adminSettlements(adminId: string) {
@@ -724,7 +770,8 @@ export class PaymentsService {
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
-    return deals.map((d) => ({
+    const rentalRows = this.rentals ? await this.rentals.adminSettlements() : [];
+    return [...deals.map((d) => ({
       id: d.id,
       crop: d.product.crop,
       kind: d.settlementStatus.startsWith('REFUND') || d.settlementStatus === 'REFUNDED' ? 'REFUND' : 'PAYOUT',
@@ -737,7 +784,7 @@ export class PaymentsService {
       farmer: d.farmer,
       buyer: d.buyer,
       settledAt: d.settledAt,
-    }));
+    })), ...rentalRows];
   }
 
   async adminDisputes(adminId: string) {
@@ -752,7 +799,8 @@ export class PaymentsService {
       orderBy: { disputeOpenedAt: 'desc' },
       take: 100,
     });
-    return deals.map((d) => ({
+    const rentalRows = this.rentals ? await this.rentals.adminDisputes() : [];
+    return [...deals.map((d) => ({
       id: d.id,
       crop: d.product.crop,
       amount: d.totalAmount,
@@ -763,6 +811,6 @@ export class PaymentsService {
       disputeOpenedAt: d.disputeOpenedAt,
       farmer: d.farmer,
       buyer: d.buyer,
-    }));
+    })), ...rentalRows];
   }
 }

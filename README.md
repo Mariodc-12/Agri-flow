@@ -35,6 +35,7 @@ npx prisma migrate resolve --applied 202612290007_equipment_booking
 npx prisma migrate resolve --applied 202612290008_auto_payout
 npx prisma migrate resolve --applied 202612300001_batch_d
 npx prisma migrate resolve --applied 202612300002_batch_e
+npx prisma migrate resolve --applied 202612300003_rental_payments
 ```
 
 (Migrations after the ones above are applied by hand to the Neon database and recorded in `_prisma_migrations`.)
@@ -64,6 +65,19 @@ default 500,000, and never with an open dispute). Failed payouts are never retri
 In the provider dashboard: add the same webhook URLs and subscribe to transfer events; Paystack also needs "Confirm
 transfers before sending" (OTP) turned off and a funded balance. Card payments can be refunded to the card from the admin
 page; bank-transfer refunds stay manual. Test with a small deal in test mode before using live keys.
+
+
+## Rental payments
+
+When any payment method is set up, equipment rentals are paid through AgriFlow too:
+
+1. The owner approves a booking (they must have bank details saved). The renter then has up to 48 hours to pay by card (Paystack/Flutterwave) or bank transfer.
+2. AgriFlow holds the money. Unpaid bookings are cancelled automatically when the time runs out.
+3. The owner is paid (minus 3%) when the renter taps "Confirm rental went fine", or automatically `RENTAL_AUTO_RELEASE_DAYS` (default 3) days after the rental ends.
+4. If the renter reports a problem, the payout is frozen until an admin resolves it (release to owner or refund to renter) in the admin Disputes page.
+5. Cancelling a paid booking (owner anytime, renter at least 24h before start) queues a refund. Card refunds are automatic; bank-transfer refunds are manual.
+
+Payouts reuse the same admin Payouts page and `PAYOUT_PROVIDER` / `AUTO_PAYOUT` settings as crop deals. With no payment method configured, rentals work as before (pay the owner directly).
 
 ## Price alerts, near-me search and buyer requests
 

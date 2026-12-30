@@ -5,10 +5,11 @@ import { SmsModule } from '../notifications/sms.module';
 import { PaymentsController, PaymentsAdminController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { PayoutSweeper } from './payout-sweeper';
+import { RentalPaymentsService } from './rental-payments.service';
 
 @Module({
   imports: [PrismaModule, NotificationModule, SmsModule],
   controllers: [PaymentsController, PaymentsAdminController],
-  providers: [PaymentsService, PayoutSweeper],
+  providers: [PaymentsService, RentalPaymentsService, PayoutSweeper],
 })
 export class PaymentsModule {}
