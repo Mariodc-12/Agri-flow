@@ -33,3 +33,13 @@ The three background photographs are served from Unsplash and are used under the
 - Slide 1 — agricultural fields: https://images.unsplash.com/photo-1500382017468-9049fed747ef
 - Slide 2 — farm produce: https://images.unsplash.com/photo-1499529112087-3cb3b73cec95
 - Slide 3 — fresh produce market: https://images.unsplash.com/photo-1542838132-92c53300491e
+
+## Public welcome screen
+
+- **Hero background:** Unsplash agricultural landscape photograph: https://images.unsplash.com/photo-1500382017468-9049fed747ef
+- **Fresh produce feature:** Unsplash produce photograph: https://images.unsplash.com/photo-1542838132-92c53300491e
+- **Farm machinery feature:** “Farm tractor”, Sasu photography, Wikimedia Commons, CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:Farm_tractor.jpg
+- **Wider market feature:** Unsplash agricultural landscape photograph: https://images.unsplash.com/photo-1499529112087-3cb3b73cec95
+- **Community feature:** Unsplash farming photograph: https://images.unsplash.com/photo-1523348837708-15d4a09cfac2
+
+Unsplash assets are used under the Unsplash License. Confirm current source terms and image availability before commercial launch.
