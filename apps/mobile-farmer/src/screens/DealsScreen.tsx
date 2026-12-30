@@ -425,6 +425,7 @@ export default function DealsScreen({ user }: { user: any }) {
       {/* Filter Tabs */}
       <FlatList
         horizontal
+        style={styles.tabsList}
         showsHorizontalScrollIndicator={false}
         data={TABS}
         keyExtractor={(item) => item}
@@ -534,17 +535,26 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800'
   },
+  tabsList: {
+    flexGrow: 0,
+    flexShrink: 0,
+    height: 48,
+    marginBottom: 12,
+  },
   tabContainer: {
     paddingHorizontal: 20,
     gap: 8,
-    marginBottom: 16
+    alignItems: 'center',
   },
   tab: {
+    minHeight: 36,
     paddingVertical: 8,
     paddingHorizontal: 14,
     backgroundColor: '#DCE5DF',
     borderRadius: 12,
-    alignItems: 'center'
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   activeTab: {
     backgroundColor: '#236B4C'
