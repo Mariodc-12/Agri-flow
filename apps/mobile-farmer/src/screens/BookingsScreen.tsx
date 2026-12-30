@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import PaymentSheet from '../components/PaymentSheet';
+import ReportProblem from '../components/ReportProblem';
 import { ActivityIndicator, Alert, Linking, Platform, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
@@ -71,6 +73,38 @@ export default function BookingsScreen({ user, onBack }: { user: { id: string };
               <Text style={styles.line}>{owner ? 'Renter' : 'Owner'}: {other?.name ?? '—'}</Text>
               {!!r.note && <Text style={styles.note}>“{r.note}”</Text>}
               {!!r.ownerNote && <Text style={styles.note}>Owner: {r.ownerNote}</Text>}
+              {r.status === 'APPROVED' && r.paymentStatus === 'UNPAID' && (
+                <Text style={styles.payNote}>{owner ? 'Waiting for the renter to pay' : 'Pay to confirm this booking'}{r.paymentDueAt ? ` before ${fmt(r.paymentDueAt)}` : ''}.</Text>
+              )}
+              {r.paymentStatus === 'PENDING_CONFIRMATION' && <Text style={styles.payNote}>Bank transfer is being checked by AgriFlow.</Text>}
+              {r.paymentStatus === 'PAID' && !r.settlementStatus.startsWith('REFUND') && r.disputeStatus === 'NONE' && r.settlementStatus === 'NONE' && (
+                <Text style={styles.paid}>✓ Paid. AgriFlow holds {naira(r.totalAmount)} until the rental is done.</Text>
+              )}
+              {r.disputeStatus === 'OPEN' && <Text style={styles.payNote}>A problem was reported. AgriFlow is reviewing it.</Text>}
+              {['PAYOUT_PENDING', 'PAYOUT_PROCESSING', 'PAYOUT_FAILED'].includes(r.settlementStatus) && (
+                <Text style={styles.paid}>{owner ? 'Your payout is being prepared.' : 'Rental confirmed. The owner is being paid.'}</Text>
+              )}
+              {r.settlementStatus === 'PAID_OUT' && <Text style={styles.paid}>{owner ? '✓ Paid out to your bank account.' : '✓ Rental complete.'}</Text>}
+              {['REFUND_PENDING', 'REFUND_PROCESSING'].includes(r.settlementStatus) && !owner && <Text style={styles.payNote}>Your refund is being prepared.</Text>}
+              {r.settlementStatus === 'REFUNDED' && !owner && <Text style={styles.paid}>✓ Refunded.</Text>}
+              {!owner && r.status === 'APPROVED' && r.paymentStatus === 'UNPAID' && (
+                <PaymentSheet rental dealId={r.id} amount={r.totalAmount} paymentStatus="UNPAID" onChanged={load} />
+              )}
+              {!owner && r.paymentStatus === 'PENDING_CONFIRMATION' && (
+                <PaymentSheet rental dealId={r.id} amount={r.totalAmount} paymentStatus="PENDING_CONFIRMATION" onChanged={load} />
+              )}
+              {!owner && r.paymentStatus === 'PAID' && r.settlementStatus === 'NONE' && r.disputeStatus === 'NONE' && new Date(r.startDate) <= new Date() && (
+                <TouchableOpacity style={styles.solid} disabled={busyId === r.id} onPress={() => confirmThen('Rental went fine?', 'This releases the payment to the owner.', async () => {
+                  setBusyId(r.id);
+                  try {
+                    const res = await fetch(`${API_BASE_URL}/payments/bookings/${r.id}/confirm`, { method: 'POST' });
+                    const d = await res.json().catch(() => ({}));
+                    if (!res.ok) say('Booking', typeof d.message === 'string' ? d.message : 'Something went wrong.');
+                    await load();
+                  } finally { setBusyId(null); }
+                })}><Text style={styles.solidText}>✓ Confirm rental went fine</Text></TouchableOpacity>
+              )}
+              {!owner && r.paymentStatus === 'PAID' && r.settlementStatus === 'NONE' && r.disputeStatus === 'NONE' && <ReportProblem rental dealId={r.id} onDone={load} />}
               <View style={styles.actions}>
                 {!!other?.phone && ['APPROVED', 'REQUESTED'].includes(r.status) && (
                   <TouchableOpacity style={styles.ghost} onPress={() => Linking.openURL('tel:' + other.phone).catch(() => {})}><Text style={styles.ghostText}>📞 Call</Text></TouchableOpacity>
@@ -91,7 +125,7 @@ export default function BookingsScreen({ user, onBack }: { user: { id: string };
             </View>
           );
         })}
-        <Text style={styles.foot}>Rental payments are agreed directly between renter and owner. AgriFlow does not hold them.</Text>
+        <Text style={styles.foot}>When online payment is on, AgriFlow holds the rental fee and pays the owner (minus 3%) after the rental. Otherwise, agree payment directly with the owner.</Text>
       </ScrollView>
     </View>
   );
@@ -123,5 +157,7 @@ const styles = StyleSheet.create({
   dangerText: { fontWeight: '700', color: '#B91C1C', fontSize: 13 },
   solid: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 10, backgroundColor: '#1B4D3E' },
   solidText: { fontWeight: '700', color: '#fff', fontSize: 13 },
+  payNote: { marginTop: 8, fontSize: 13, color: '#92400E', fontWeight: '600' },
+  paid: { marginTop: 8, fontSize: 13, color: '#166534', fontWeight: '700' },
   foot: { marginTop: 10, fontSize: 12, color: '#94A3B8', textAlign: 'center' },
 });

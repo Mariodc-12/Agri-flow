@@ -3,11 +3,41 @@ import { Throttle } from '@nestjs/throttler';
 import { Public } from '../auth/public.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { PaymentsService } from './payments.service';
+import { RentalPaymentsService } from './rental-payments.service';
 import { flutterwaveHashValid, paystackSignatureValid } from './providers';
 
 @Controller('payments')
 export class PaymentsController {
-  constructor(private readonly payments: PaymentsService) {}
+  constructor(private readonly payments: PaymentsService, private readonly rentals: RentalPaymentsService) {}
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('bookings/:id/checkout')
+  rentalCheckout(@CurrentUser() userId: string, @Param('id') id: string, @Body('provider') provider: string) {
+    return this.rentals.startCheckout(id, userId, provider);
+  }
+
+  @Get('bookings/:id/bank-transfer')
+  rentalBankInfo(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.rentals.bankTransferInfo(id, userId);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('bookings/:id/bank-transfer')
+  rentalBankTransfer(@CurrentUser() userId: string, @Param('id') id: string, @Body('senderName') senderName: string, @Body('receiptPublicId') receiptPublicId?: string) {
+    return this.rentals.submitBankTransfer(id, userId, senderName, receiptPublicId);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('bookings/:id/confirm')
+  rentalConfirm(@CurrentUser() userId: string, @Param('id') id: string) {
+    return this.rentals.confirmRental(id, userId);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('bookings/:id/dispute')
+  rentalDispute(@CurrentUser() userId: string, @Param('id') id: string, @Body('reason') reason: string) {
+    return this.rentals.reportProblem(id, userId, reason);
+  }
 
   @Get('methods')
   methods() {

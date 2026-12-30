@@ -123,7 +123,10 @@ function AppInner() {
               if (ref && /^AGF-[A-F0-9]+$/.test(ref)) {
                 window.history.replaceState({}, '', window.location.pathname);
                 setCurrentView('DEALS');
-                fetch(`${API_URL}/payments/verify/${encodeURIComponent(ref)}`, { method: 'POST' }).catch(() => {});
+                fetch(`${API_URL}/payments/verify/${encodeURIComponent(ref)}`, { method: 'POST' })
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((d) => { if (d?.kind === 'BOOKING') setCurrentView('BOOKINGS'); })
+                  .catch(() => {});
               }
             }
             // Refresh KYC status / profile in the background

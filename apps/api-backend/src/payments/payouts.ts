@@ -187,3 +187,38 @@ export async function refundCard(provider: PayoutProvider | 'PAYSTACK' | 'FLUTTE
 }
 
 export { ProviderHttpError };
+
+export type TransferOutcome =
+  | { kind: 'DONE'; result: TransferResult }
+  | { kind: 'REFUSED'; message: string }
+  | { kind: 'UNKNOWN' };
+
+/**
+ * Bank lookup, account-name check and transfer in one step.
+ * REFUSED: nothing was sent, safe to fail. UNKNOWN: the provider may or may not have sent it, so check before retrying.
+ */
+export async function executeTransfer(
+  provider: PayoutProvider,
+  t: { reference: string; amountNaira: number; bankName: string; accountNumber: string; accountName: string; narration: string },
+): Promise<TransferOutcome> {
+  try {
+    const bank = await resolveBank(provider, t.bankName);
+    const resolved = await resolveAccountName(provider, bank.code, t.accountNumber);
+    if (!namesMatch(t.accountName, resolved)) {
+      return { kind: 'REFUSED', message: `The bank says this account belongs to "${resolved}", not "${t.accountName}". Check the details before sending.` };
+    }
+    const result = await sendTransfer(provider, {
+      reference: t.reference,
+      amountNaira: t.amountNaira,
+      bankCode: bank.code,
+      accountNumber: t.accountNumber,
+      accountName: resolved,
+      narration: t.narration.slice(0, 60),
+    });
+    return { kind: 'DONE', result };
+  } catch (e: any) {
+    if (e instanceof ProviderHttpError) return { kind: 'REFUSED', message: e.message };
+    if (e instanceof Error && !/abort|fetch|network|timeout|ECONN|ENOTFOUND/i.test(e.message)) return { kind: 'REFUSED', message: e.message };
+    return { kind: 'UNKNOWN' };
+  }
+}

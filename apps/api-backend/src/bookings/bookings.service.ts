@@ -1,3 +1,4 @@
+import { rentalPaymentsOn } from '../payments/rental-payments.service';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notifications/notification.service';
@@ -127,9 +128,26 @@ export class BookingsService {
     if ((await this.overlapping(b.equipmentId, b.startDate, b.endDate, 'APPROVED', id)).length) {
       throw new BadRequestException('You already confirmed another booking on those dates.');
     }
-    const claimed = await this.prisma.equipmentBooking.updateMany({ where: { id, status: 'REQUESTED' }, data: { status: 'APPROVED' } });
+    const payOnline = rentalPaymentsOn();
+    if (payOnline) {
+      const owner = await this.prisma.farmer.findUnique({ where: { id: ownerId }, select: { bankName: true, bankAccountNumber: true, bankAccountName: true } });
+      if (!owner?.bankName || !owner.bankAccountNumber || !owner.bankAccountName) {
+        throw new BadRequestException('Add your bank account in Edit Profile first, so AgriFlow can pay you for this rental.');
+      }
+    }
+    const due = new Date(Math.max(Math.min(Date.now() + 48 * 3600 * 1000, b.startDate.getTime() + DAY), Date.now() + 6 * 3600 * 1000));
+    const claimed = await this.prisma.equipmentBooking.updateMany({
+      where: { id, status: 'REQUESTED' },
+      data: payOnline ? { status: 'APPROVED', paymentStatus: 'UNPAID', paymentDueAt: due } : { status: 'APPROVED' },
+    });
     if (claimed.count !== 1) throw new BadRequestException('This request was already handled.');
-    await this.notifications.create(b.renterId, `Your booking of ${name} from ${fmt(b.startDate)} to ${fmt(b.endDate)} was approved. Contact the owner to agree pickup and payment.`, 'BOOKING_APPROVED');
+    await this.notifications.create(
+      b.renterId,
+      payOnline
+        ? `Your booking of ${name} from ${fmt(b.startDate)} to ${fmt(b.endDate)} was approved. Pay ${naira(b.totalAmount)} within 48 hours to confirm it (Machinery > My bookings).`
+        : `Your booking of ${name} from ${fmt(b.startDate)} to ${fmt(b.endDate)} was approved. Contact the owner to agree pickup and payment.`,
+      'BOOKING_APPROVED',
+    );
     // Requests that now clash with this confirmed booking cannot be honoured.
     const clashes = await this.overlapping(b.equipmentId, b.startDate, b.endDate, 'REQUESTED', id);
     for (const c of clashes) {
@@ -152,11 +170,24 @@ export class BookingsService {
   async cancel(userId: string, id: string) {
     const { b, name } = await this.load(id);
     if (b.renterId !== userId && b.ownerId !== userId) throw new ForbiddenException('This is not your booking.');
+    if (b.paymentStatus === 'PENDING_CONFIRMATION') throw new BadRequestException('Your bank transfer is being checked. You can cancel once AgriFlow has confirmed it.');
+    if (b.disputeStatus === 'OPEN') throw new BadRequestException('A problem is being reviewed by AgriFlow.');
+    const paid = b.paymentStatus === 'PAID';
+    if (paid && userId === b.renterId && b.startDate.getTime() - Date.now() < DAY) {
+      throw new BadRequestException('It is too late to cancel a paid booking. Contact the owner, or report a problem if something is wrong.');
+    }
     const claimed = await this.prisma.equipmentBooking.updateMany({
-      where: { id, status: { in: ['REQUESTED', 'APPROVED'] }, startDate: { gt: new Date(Date.now() - DAY) } },
-      data: { status: 'CANCELLED' },
+      where: { id, status: { in: ['REQUESTED', 'APPROVED'] }, startDate: { gt: new Date(Date.now() - DAY) }, paymentStatus: b.paymentStatus, settlementStatus: 'NONE', disputeStatus: 'NONE' },
+      data: paid ? { status: 'CANCELLED', settlementStatus: 'REFUND_PENDING' } : { status: 'CANCELLED' },
     });
     if (claimed.count !== 1) throw new BadRequestException('This booking can no longer be cancelled.');
+    if (paid) {
+      const admins = await this.prisma.farmer.findMany({ where: { isAdmin: true }, select: { id: true } });
+      await Promise.allSettled([
+        this.notifications.create(b.renterId, `Your ${name} booking was cancelled. Your payment of ${naira(b.totalAmount)} will be refunded.`, 'REFUND_QUEUED'),
+        ...admins.map((a) => this.notifications.create(a.id, `A paid rental of ${name} was cancelled. Refund ${naira(b.totalAmount)} to the renter.`, 'PAYMENT_ATTENTION')),
+      ]);
+    }
     const other = userId === b.renterId ? b.ownerId : b.renterId;
     await this.notifications.create(other, `The booking of ${name} from ${fmt(b.startDate)} was cancelled by the ${userId === b.renterId ? 'renter' : 'owner'}.`, 'BOOKING_CANCELLED');
     return { status: 'CANCELLED' };

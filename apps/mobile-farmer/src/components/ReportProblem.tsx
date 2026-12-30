@@ -6,7 +6,7 @@ import { ActivityIndicator, Image, Alert, Platform, StyleSheet, Text, TextInput,
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL;
 
 /** Buyer reports a problem on a paid deal; AgriFlow then reviews it before any money moves. */
-export default function ReportProblem({ dealId, onDone }: { dealId: string; onDone: () => void }) {
+export default function ReportProblem({ dealId, onDone, rental }: { dealId: string; onDone: () => void; rental?: boolean }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,7 +24,7 @@ export default function ReportProblem({ dealId, onDone }: { dealId: string; onDo
     setBusy(true);
     try {
       const photoPublicIds: string[] = [];
-      for (const uri of photos) {
+      for (const uri of rental ? [] : photos) {
         const t = await fetch(`${API_BASE_URL}/payments/dispute-ticket`, { method: 'POST' });
         const ticket = await t.json().catch(() => ({}));
         if (!t.ok) return say(typeof ticket.message === 'string' ? ticket.message : 'Could not upload a photo. Remove the photos to send without them.');
@@ -34,7 +34,7 @@ export default function ReportProblem({ dealId, onDone }: { dealId: string; onDo
           return say(e?.message || 'Photo upload failed.');
         }
       }
-      const res = await fetch(`${API_BASE_URL}/payments/${dealId}/dispute`, {
+      const res = await fetch(`${API_BASE_URL}${rental ? `/payments/bookings/${dealId}` : `/payments/${dealId}`}/dispute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason, photoPublicIds }),
@@ -68,7 +68,7 @@ export default function ReportProblem({ dealId, onDone }: { dealId: string; onDo
             <Image source={{ uri: u }} style={styles.thumb} />
           </TouchableOpacity>
         ))}
-        {photos.length < 3 && (
+        {!rental && photos.length < 3 && (
           <TouchableOpacity style={styles.addPhoto} onPress={addPhoto} activeOpacity={0.8}>
             <Text style={styles.addPhotoText}>📷 Add photo</Text>
           </TouchableOpacity>

@@ -79,6 +79,7 @@ model Payment {
   confirmedAt   DateTime?
   note          String?
   receiptUrl    String?
+  kind          String    @default("DEAL")
   createdAt     DateTime  @default(now())
 
   @@index([transactionId])
@@ -220,6 +221,24 @@ model EquipmentBooking {
   note        String?
   ownerNote   String?
   createdAt   DateTime @default(now())
+
+  paymentStatus       String    @default("NONE")
+  paymentDueAt        DateTime?
+  paymentPaidAt       DateTime?
+  paymentMethod       String?
+  paymentReference    String?
+  serviceFee          Float     @default(0)
+  settlementStatus    String    @default("NONE")
+  settlementReference String?
+  settlementNote      String?
+  payoutAttempts      Int       @default(0)
+  payoutStartedAt     DateTime?
+  settledAt           DateTime?
+  disputeStatus       String    @default("NONE")
+  disputeReason       String?
+  disputeOpenedAt     DateTime?
+  disputeNote         String?
+  renterConfirmedAt   DateTime?
 
   @@index([equipmentId, status])
   @@index([renterId])
