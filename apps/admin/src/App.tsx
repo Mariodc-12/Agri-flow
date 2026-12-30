@@ -38,7 +38,7 @@ const date = (s?: string) => s ? new Date(s).toLocaleDateString('en-NG', { day: 
 const initials = (s = 'AgriFlow') => s.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 
 function Brand() {
-  return <div className="brand"><span className="brand-mark"><Leaf size={21} strokeWidth={2.2} /></span><span>AgriFlow</span></div>;
+  return <div className="brand"><img src={import.meta.env.BASE_URL + 'agriflow-logo.png'} alt="AgriFlow" className="brand-logo" /></div>;
 }
 
 function Login({ onLogin }: { onLogin: (identifier: string, password: string) => Promise<void> }) {
@@ -175,6 +175,22 @@ function App() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Unable to update account.'); }
   };
 
+  const verifyByHand = async (r: Row) => {
+    const verified = r.kycStatus === 'VERIFIED';
+    if (verified) {
+      if (!window.confirm('Remove verification from ' + r.name + '? They will not be able to post listings until verified again.')) return;
+    }
+    const reason = verified ? '' : window.prompt('Verify ' + r.name + ' without an ID check.\n\nWhy are you vouching for them? (kept in the audit log)');
+    if (reason === null) return;
+    if (!verified && reason.trim().length < 3) { setError('Give a short reason to verify someone manually.'); return; }
+    try {
+      await request('/farmer/admin/' + r.id + '/' + (verified ? 'unverify' : 'manual-verify'), token, {
+        method: 'PATCH', body: JSON.stringify(verified ? {} : { note: reason }),
+      });
+      await loadPage('users', query);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to change verification.'); }
+  };
+
   const removeListing = async (id: string) => {
     if (!window.confirm('Remove this available listing from the marketplace?')) return;
     const reason = window.prompt('Reason for removal (optional):');
@@ -219,6 +235,7 @@ function App() {
   const moneyAction = async (kind: string, r: Row) => {
     if (kind === 'edit-user') { setEditing(r); return; }
     if (kind === 'delete-user') { await deleteUser(r); return; }
+    if (kind === 'toggle-verify') { await verifyByHand(r); return; }
     let path = '';
     let body: Record<string, string> = {};
     let reload: Page = 'payments';
@@ -428,7 +445,7 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Verification', render: r => <Status value={r.kycStatus} /> },
       { label: 'Role', render: r => <span className={r.isAdmin ? 'role-admin' : 'role-user'}>{r.isAdmin ? 'Administrator' : r.accountType === 'BUYER' ? 'Buyer' : r.accountType === 'BOTH' ? 'Farmer + Buyer' : 'Farmer'}</span> },
       { label: 'Joined', render: r => date(r.createdAt) },
-      { label: 'Account control', render: r => r.isAdmin ? <span className="role-admin">Protected admin</span> : <div style={{ display: 'flex', gap: 6 }}><button className="secondary-btn" style={{ height: 30 }} onClick={() => onMoney('edit-user', r)}>Edit</button><button className={r.isSuspended ? 'approve-btn' : 'reject-btn'} onClick={() => onUserAction(r.id, r.isSuspended ? 'reinstate' : 'suspend')}>{r.isSuspended ? 'Reinstate' : 'Suspend'}</button><button className="reject-btn" onClick={() => onMoney('delete-user', r)}>Delete</button></div> },
+      { label: 'Account control', render: r => r.isAdmin ? <span className="role-admin">Protected admin</span> : <div style={{ display: 'flex', gap: 6 }}><button className={r.kycStatus === 'VERIFIED' ? 'secondary-btn' : 'approve-btn'} style={r.kycStatus === 'VERIFIED' ? { height: 30 } : undefined} onClick={() => onMoney('toggle-verify', r)}>{r.kycStatus === 'VERIFIED' ? 'Unverify' : 'Verify'}</button><button className="secondary-btn" style={{ height: 30 }} onClick={() => onMoney('edit-user', r)}>Edit</button><button className={r.isSuspended ? 'approve-btn' : 'reject-btn'} onClick={() => onUserAction(r.id, r.isSuspended ? 'reinstate' : 'suspend')}>{r.isSuspended ? 'Reinstate' : 'Suspend'}</button><button className="reject-btn" onClick={() => onMoney('delete-user', r)}>Delete</button></div> },
     ] },
     listings: { search: 'Search produce, farmer or location', columns: [
       { label: 'Produce', render: r => <div><b>{r.crop}</b><small className="cell-sub">{r.quantity} {r.unit}</small></div> },

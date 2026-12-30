@@ -319,6 +319,30 @@ export class FarmerService {
   unverify(adminId: string, farmerId: string) {
     return this.setStatus(adminId, farmerId, 'UNVERIFIED');
   }
+  /** Admin vouches for a farmer without an ID submission (e.g. known in person). Reason is mandatory and audited. */
+  async manualVerify(adminId: string, farmerId: string, reason?: string) {
+    await this.auth.requireAdmin(adminId);
+    const why = String(reason ?? '').trim().slice(0, 300);
+    if (why.length < 3) throw new BadRequestException('Give a short reason, for the audit log.');
+    const farmer = await this.prisma.farmer.findUnique({ where: { id: farmerId } });
+    if (!farmer) throw new NotFoundException('Farmer not found');
+    if (farmer.isAdmin) throw new ForbiddenException('Administrator accounts do not need verification.');
+    if (farmer.kycStatus === 'VERIFIED') throw new BadRequestException('This account is already verified.');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.farmer.update({
+        where: { id: farmerId },
+        data: { kycStatus: 'VERIFIED', kycNote: 'Verified manually by AgriFlow: ' + why, verifiedAt: new Date(), verifiedBy: adminId },
+      });
+      await tx.adminAuditLog.create({
+        data: { adminId, action: 'KYC_MANUAL_VERIFIED', entity: 'Farmer', entityId: farmerId, metadata: { reason: why, previousStatus: farmer.kycStatus } },
+      });
+      return changed;
+    });
+    const msg = 'Your AgriFlow account is verified. You can now post listings.';
+    await this.notifications.create(farmerId, msg, 'KYC_VERIFIED');
+    await this.sms.sendSms(farmer.phone, `AgriFlow: ${msg}`);
+    return toPublicFarmer(updated);
+  }
   reject(adminId: string, farmerId: string, note?: string) {
     return this.setStatus(adminId, farmerId, 'REJECTED', note);
   }

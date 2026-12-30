@@ -97,6 +97,11 @@ export class FarmerController {
     return this.farmerService.verify(adminId, id);
   }
 
+  @Patch('admin/:id/manual-verify')
+  manualVerify(@CurrentUser() adminId: string, @Param('id') id: string, @Body('note') note?: string) {
+    return this.farmerService.manualVerify(adminId, id, note);
+  }
+
   @Patch('admin/:id/unverify')
   unverify(@CurrentUser() adminId: string, @Param('id') id: string) {
     return this.farmerService.unverify(adminId, id);
