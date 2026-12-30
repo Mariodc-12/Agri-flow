@@ -16,13 +16,13 @@ interface WelcomeScreenProps {
   onRegisterPress: () => void;
 }
 
-const HERO_IMAGE = 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1500&q=90';
+const HERO_IMAGE = 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1500&q=85';
 
 const FEATURES = [
   {
     title: 'Fresh produce',
     description: 'Discover fruits, vegetables, grains and more from growers.',
-    image: 'https://ayomsfoods.com/nigerian-fresh-vegetables-tomatoes-peppers.jpg',
+    image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=700&q=80',
   },
   {
     title: 'Farm machinery',
@@ -32,8 +32,14 @@ const FEATURES = [
   {
     title: 'A wider market',
     description: 'Help your harvest reach more buyers across Nigeria.',
-    image: 'https://images.unsplash.com/photo-1499529112087-3cb3b73cec95?auto=format&fit=crop&w=700&q=85',
+    image: 'https://images.unsplash.com/photo-1499529112087-3cb3b73cec95?auto=format&fit=crop&w=700&q=80',
   },
+];
+
+const STEPS = [
+  { number: '01', title: 'Create your account', description: 'Join as a farmer, buyer or agricultural service provider.' },
+  { number: '02', title: 'Find your opportunity', description: 'Explore produce, connect with growers or find equipment.' },
+  { number: '03', title: 'Make the connection', description: 'Reach the right people and move your agricultural goals forward.' },
 ];
 
 export default function WelcomeScreen({ onLoginPress, onRegisterPress }: WelcomeScreenProps) {
@@ -92,6 +98,39 @@ export default function WelcomeScreen({ onLoginPress, onRegisterPress }: Welcome
               </View>
             </View>
           ))}
+        </View>
+
+        <View style={styles.howSection}>
+          <Text style={styles.sectionEyebrow}>A SIMPLE WAY TO GET STARTED</Text>
+          <Text style={styles.sectionTitle}>Good connections start here.</Text>
+          <View style={styles.stepsList}>
+            {STEPS.map((step, index) => (
+              <View key={step.number} style={styles.stepRow}>
+                <View style={styles.stepNumberWrap}>
+                  <Text style={styles.stepNumber}>{step.number}</Text>
+                </View>
+                <View style={styles.stepCopy}>
+                  <Text style={styles.stepTitle}>{step.title}</Text>
+                  <Text style={styles.stepDescription}>{step.description}</Text>
+                </View>
+                {index < STEPS.length - 1 ? <View style={styles.stepConnector} /> : null}
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.communityCard}>
+          <Image
+            source={{ uri: 'https://images.unsplash.com/photo-1523742812210-6f2a6d7a0b5d?auto=format&fit=crop&w=1000&q=80' }}
+            style={styles.communityImage}
+            resizeMode="cover"
+          />
+          <View style={styles.communityShade} />
+          <View style={styles.communityCopy}>
+            <Text style={styles.communityEyebrow}>GROW TOGETHER</Text>
+            <Text style={styles.communityTitle}>A stronger network for Nigerian agriculture.</Text>
+            <Text style={styles.communityDescription}>Bring your work, products and ideas to a marketplace built around making connections.</Text>
+          </View>
         </View>
 
         <View style={styles.bottomCta}>
@@ -184,6 +223,25 @@ const styles = StyleSheet.create({
   featureNumber: { color: '#62A477', fontSize: 10, fontWeight: '800', letterSpacing: 1, marginBottom: 5 },
   featureTitle: { color: '#183D2A', fontSize: 16, fontWeight: '800' },
   featureDescription: { color: '#68796F', fontSize: 12, lineHeight: 18, marginTop: 5 },
+  howSection: { paddingHorizontal: 24, paddingTop: 42, paddingBottom: 8 },
+  stepsList: { marginTop: 23 },
+  stepRow: { minHeight: 83, flexDirection: 'row', alignItems: 'flex-start', position: 'relative' },
+  stepNumberWrap: {
+    width: 43, height: 43, borderRadius: 14, backgroundColor: '#E3F0E6',
+    alignItems: 'center', justifyContent: 'center', marginRight: 15,
+  },
+  stepNumber: { color: '#236B4C', fontSize: 12, fontWeight: '800' },
+  stepCopy: { flex: 1, paddingTop: 2 },
+  stepTitle: { color: '#183D2A', fontSize: 15, fontWeight: '800' },
+  stepDescription: { color: '#68796F', fontSize: 12, lineHeight: 18, marginTop: 5 },
+  stepConnector: { position: 'absolute', left: 21, top: 46, width: 1, height: 30, backgroundColor: '#C8DDCE' },
+  communityCard: { marginHorizontal: 20, marginTop: 23, minHeight: 245, borderRadius: 19, overflow: 'hidden', justifyContent: 'flex-end' },
+  communityImage: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
+  communityShade: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(8, 29, 19, 0.58)' },
+  communityCopy: { padding: 22 },
+  communityEyebrow: { color: '#BDE8C7', fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
+  communityTitle: { color: '#FFFFFF', fontSize: 23, lineHeight: 29, fontWeight: '800', marginTop: 9 },
+  communityDescription: { color: '#E4EEE7', fontSize: 13, lineHeight: 20, marginTop: 8 },
   bottomCta: { marginHorizontal: 20, marginTop: 36, padding: 23, borderRadius: 20, backgroundColor: '#EAF4EC' },
   bottomEyebrow: { color: '#39845A', fontSize: 9, fontWeight: '800', letterSpacing: 1 },
   bottomTitle: { color: '#153B29', fontSize: 24, lineHeight: 30, fontWeight: '800', marginTop: 11 },
