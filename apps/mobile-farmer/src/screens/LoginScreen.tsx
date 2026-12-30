@@ -16,9 +16,10 @@ interface LoginProps {
   onLoginSuccess: (identifier: string, password: string) => Promise<void>;
   onRegisterPress: () => void;
   onForgotPasswordPress: () => void;
+  onWelcomePress: () => void;
 }
 
-export default function LoginScreen({ onLoginSuccess, onRegisterPress, onForgotPasswordPress }: LoginProps) {
+export default function LoginScreen({ onLoginSuccess, onRegisterPress, onForgotPasswordPress, onWelcomePress }: LoginProps) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -43,6 +44,9 @@ export default function LoginScreen({ onLoginSuccess, onRegisterPress, onForgotP
     >
       <ScrollView contentContainerStyle={styles.scrollContainer}>
         <View style={styles.card}>
+          <TouchableOpacity onPress={onWelcomePress} style={styles.backHome} disabled={loading}>
+            <Text style={styles.backHomeText}>← Back to AgriFlow home</Text>
+          </TouchableOpacity>
           {/* Header Section */}
           <View style={styles.header}>
             <View style={styles.brandLogoWrap}>
@@ -138,6 +142,8 @@ const styles = StyleSheet.create({
     shadowRadius: 20,
     elevation: 10,
   },
+  backHome: { alignSelf: 'flex-start', marginBottom: 18, paddingVertical: 4 },
+  backHomeText: { color: '#236B4C', fontSize: 12, fontWeight: '700' },
   header: {
     alignItems: 'center',
     marginBottom: 32,

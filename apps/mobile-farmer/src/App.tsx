@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import RegisterScreen, { RegisterData } from './screens/RegisterScreen';
+import WelcomeScreen from './screens/WelcomeScreen';
 import LoginScreen from './screens/LoginScreen';
 import ForgotPasswordScreen from './screens/ForgotPasswordScreen';
 import ResetPasswordScreen from './screens/ResetPasswordScreen';
@@ -30,7 +31,7 @@ import KycScreen from './screens/KycScreen';
 import { installAuthFetch, loadToken, saveToken, clearToken, setUnauthorizedHandler } from './auth/session';
 
 type ViewState = 'MARKET' | 'MACHINERY' | 'SELL' | 'PROFILE' | 'DEALS' | 'PRICES' | 'EDIT_PROFILE' | 'NOTIFICATIONS' | 'KYC' | 'DASHBOARD' | 'LEGAL' | 'BOOKINGS' | 'REQUESTS';
-type AuthView = 'REGISTER' | 'LOGIN' | 'FORGOT' | 'RESET';
+type AuthView = 'WELCOME' | 'REGISTER' | 'LOGIN' | 'FORGOT' | 'RESET';
 
 interface User {
   id: string;
@@ -78,7 +79,7 @@ function NavigationIcon({ kind, active }: NavigationIconProps) {
 export default function App() {
   const [isReady, setIsReady] = useState(false);
   const [isRegistered, setIsRegistered] = useState(false);
-  const [authView, setAuthView] = useState<AuthView>('REGISTER');
+  const [authView, setAuthView] = useState<AuthView>('WELCOME');
   const [resetToken, setResetToken] = useState('');
   const [currentView, setCurrentView] = useState<ViewState>('MARKET');
   const [user, setUser] = useState<User>({ id: '', name: '', location: '', phone: '' });
@@ -258,7 +259,7 @@ export default function App() {
       userRef.current = empty;
       setUser(empty);
       setCurrentView('MARKET');
-      setAuthView('LOGIN');
+      setAuthView('WELCOME');
     }
   };
   handleLogoutRef.current = handleLogout;
@@ -272,6 +273,9 @@ export default function App() {
   }
 
   if (!isRegistered) {
+    if (authView === 'WELCOME') {
+      return <WelcomeScreen onLoginPress={() => setAuthView('LOGIN')} onRegisterPress={() => setAuthView('REGISTER')} />;
+    }
     if (legalKind) {
       return <LegalScreen kind={legalKind} signedIn={false} onBack={() => setLegalKind(null)} />;
     }
@@ -287,6 +291,7 @@ export default function App() {
           onLoginSuccess={handleLogin}
           onRegisterPress={() => setAuthView('REGISTER')}
           onForgotPasswordPress={() => setAuthView('FORGOT')}
+          onWelcomePress={() => setAuthView('WELCOME')}
         />
       );
     }
@@ -294,6 +299,7 @@ export default function App() {
       <RegisterScreen
         onRegisterSuccess={handleRegister}
         onLoginPress={() => setAuthView('LOGIN')}
+        onWelcomePress={() => setAuthView('WELCOME')}
         onOpenLegal={(k) => setLegalKind(k)}
       />
     );
