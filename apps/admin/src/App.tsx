@@ -237,6 +237,14 @@ function App() {
       const reference = window.prompt('You have sent the ' + verb + ' of ' + money(r.amount) + '. Enter the bank transfer reference:');
       if (!reference) return;
       path = '/admin/settlements/' + r.id + '/complete'; body = { reference }; reload = 'payouts';
+    } else if (kind === 'auto-send') {
+      if (!window.confirm('Send ' + money(r.amount) + (r.kind === 'REFUND' ? ' back to the buyer' : ' to the farmer') + ' automatically now? This moves real money.')) return;
+      path = '/admin/settlements/' + r.id + '/auto'; reload = 'payouts';
+    } else if (kind === 'check-send') {
+      path = '/admin/settlements/' + r.id + '/check'; reload = 'payouts';
+    } else if (kind === 'auto-refund') {
+      if (!window.confirm('Refund ' + money(r.amount) + ' to the buyer\'s card now?')) return;
+      path = '/admin/payments/' + r.id + '/auto-refund';
     } else if (kind === 'resolve-support') {
       const note = window.prompt('Reply to ' + r.name + ' (they will see this in the app). You can leave it empty:');
       if (note === null) return;
@@ -455,7 +463,7 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
       { label: 'Date', render: r => date(r.createdAt) },
       { label: 'Action', render: r => r.status === 'PENDING_REVIEW'
         ? <div style={{ display: 'flex', gap: 6 }}><button className="approve-btn" onClick={() => onMoney('confirm', r)}>Money received</button><button className="reject-btn" onClick={() => onMoney('reject', r)}>Reject</button></div>
-        : (r.status === 'NEEDS_REFUND' || r.status === 'AMOUNT_MISMATCH') ? <button className="reject-btn" onClick={() => onMoney('refunded', r)}>Mark refunded</button>
+        : (r.status === 'NEEDS_REFUND' || r.status === 'AMOUNT_MISMATCH') ? <div style={{ display: 'flex', gap: 6 }}>{r.method !== 'BANK_TRANSFER' && <button className="approve-btn" onClick={() => onMoney('auto-refund', r)}>Refund to card</button>}<button className="reject-btn" onClick={() => onMoney('refunded', r)}>Mark refunded</button></div>
         : <span className="cell-sub">{r.note || '—'}</span> },
     ] },
     payouts: { search: 'Money AgriFlow still has to send is listed first', columns: [
@@ -469,7 +477,11 @@ function DataPage({ page, rows, query, setQuery, loading, onReview, onViewDocume
           : <div><b>{r.farmer?.name}</b><small className="cell-sub">No bank details yet · {r.farmer?.phone}</small></div> },
       { label: 'Fee kept', render: r => r.kind === 'REFUND' ? '—' : money(r.serviceFee) },
       { label: 'Status', render: r => <Status value={r.settlementStatus} /> },
-      { label: 'Action', render: r => r.settlementStatus.endsWith('PENDING') ? <button className="approve-btn" onClick={() => onMoney('settle', r)}>Mark as sent</button> : <span className="cell-sub">{r.settlementReference || '—'}</span> },
+      { label: 'Action', render: r => ['PAYOUT_PENDING', 'PAYOUT_FAILED', 'REFUND_PENDING'].includes(r.settlementStatus)
+        ? <div><div style={{ display: 'flex', gap: 6 }}>{r.canAuto && <button className="approve-btn" onClick={() => onMoney('auto-send', r)}>Send automatically</button>}<button className="reject-btn" onClick={() => onMoney('settle', r)}>Mark as sent</button></div>{r.settlementNote && <small className="cell-sub">{r.settlementNote}</small>}</div>
+        : r.settlementStatus === 'PAYOUT_PROCESSING'
+          ? <div><div style={{ display: 'flex', gap: 6 }}><button className="approve-btn" onClick={() => onMoney('check-send', r)}>Check status</button><button className="reject-btn" onClick={() => onMoney('settle', r)}>Mark as sent</button></div><small className="cell-sub">{r.settlementNote || 'Sending…'}</small></div>
+          : <span className="cell-sub">{r.settlementReference || '—'}</span> },
     ] },
     disputes: { search: 'Reported problems on paid deals', columns: [
       { label: 'Deal', render: r => <div><b>{r.crop}</b><small className="cell-sub">{money(r.amount)}</small></div> },

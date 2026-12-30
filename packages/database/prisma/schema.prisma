@@ -42,6 +42,9 @@ model Transaction {
   paymentMethod String?
   settlementStatus String @default("NONE")
   settlementReference String?
+  settlementNote String?
+  payoutAttempts Int @default(0)
+  payoutStartedAt DateTime?
   settledAt DateTime?
   disputeStatus String @default("NONE")
   disputeReason String?
