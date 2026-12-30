@@ -121,7 +121,7 @@ export default function WelcomeScreen({ onLoginPress, onRegisterPress }: Welcome
 
         <View style={styles.communityCard}>
           <Image
-            source={{ uri: 'https://images.unsplash.com/photo-1523742812210-6f2a6d7a0b5d?auto=format&fit=crop&w=1000&q=80' }}
+            source={{ uri: 'https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=1000&q=80' }}
             style={styles.communityImage}
             resizeMode="cover"
           />
