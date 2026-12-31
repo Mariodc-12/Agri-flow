@@ -24,7 +24,7 @@ export function coarsePin(lat: unknown, lng: unknown): { lat?: number; lng?: num
 /** Listing pages: default and hard cap keep one request from loading the whole table. */
 const MAX_PAGE = 300;
 const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
-const PRODUCT_UNITS = new Set(['kg', 'g', 'tonne', 'tonnes', 'bag', 'bags', 'crate', 'crates', 'piece', 'pieces', 'litre', 'litres']);
+const PRODUCT_UNITS = new Set(['bags', 'kg', 'tons', 'crates', 'baskets']);
 function pageSize(v: unknown) {
   const n = Math.floor(Number(v));
   return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_PAGE) : MAX_PAGE;
@@ -603,10 +603,11 @@ export class ProductService {
         data: { status: 'COMPLETED', settlementStatus: 'PAYOUT_PENDING' },
       });
       if (claimed.count !== 1) throw new BadRequestException('This deal can no longer be completed.');
-      await tx.product.updateMany({
+      const productClaim = await tx.product.updateMany({
         where: { id: transaction.productId, status: { in: ['PENDING_DELIVERY', 'RESERVED_AWAITING_PAYMENT'] } },
         data: { status: 'SOLD' },
       });
+      if (productClaim.count !== 1) throw new BadRequestException('The listing could not be marked as sold. The completion was not saved.');
       return tx.transaction.findUnique({ where: { id: transactionId }, include: { farmer: true, product: true } });
     });
     if (!updated) throw new NotFoundException('Transaction not found');
