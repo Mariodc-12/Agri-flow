@@ -67,11 +67,18 @@ export class AuthService {
         if (legacy.passwordHash || legacy.isAdmin) {
           throw new ConflictException('This phone number is already registered. Please log in.');
         }
-        const claimed = await this.prisma.farmer.update({
-          where: { id: legacy.id },
-          data: { name, location, email, username, passwordHash, accountType, ...(phoneVerified ? { phoneVerifiedAt: new Date() } : {}) },
+        // Legacy account takeover is never allowed through the normal optional-verification path.
+        if (!phoneVerified) {
+          throw new ForbiddenException('Verify this phone number with the SMS code before claiming an existing AgriFlow account.');
+        }
+        const claimed = await this.prisma.farmer.updateMany({
+          where: { id: legacy.id, passwordHash: null, isAdmin: false },
+          data: { name, location, email, username, passwordHash, accountType, phoneVerifiedAt: new Date() },
         });
-        return { token: signToken(claimed.id, claimed.tokenVersion), user: toPublicFarmer(claimed) };
+        if (claimed.count !== 1) throw new ConflictException('This legacy account has already been claimed. Please log in.');
+        const upgraded = await this.prisma.farmer.findUnique({ where: { id: legacy.id } });
+        if (!upgraded) throw new ConflictException('This account could not be claimed. Please contact support.');
+        return { token: signToken(upgraded.id, upgraded.tokenVersion), user: toPublicFarmer(upgraded) };
       }
       const created = await this.prisma.farmer.create({
         data: { name, location, phone, email, username, passwordHash, accountType, ...(phoneVerified ? { phoneVerifiedAt: new Date() } : {}) },
