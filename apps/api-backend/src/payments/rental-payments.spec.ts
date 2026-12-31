@@ -109,6 +109,8 @@ describe('booking approval and cancellation with online payment', () => {
       equipment: { findUnique: jest.fn().mockResolvedValue({ name: 'Tractor' }) },
       farmer: { findUnique: jest.fn().mockResolvedValue(ownerBank), findMany: jest.fn().mockResolvedValue([{ id: 'admin1' }]) },
     };
+    prisma.$queryRaw = jest.fn().mockResolvedValue([]);
+    prisma.$transaction = jest.fn((fn: any) => fn(prisma));
     const notifications: any = { create: jest.fn().mockResolvedValue({}) };
     return { svc: new BookingsService(prisma, notifications), prisma, notifications };
   }
