@@ -43,10 +43,11 @@ jobs:
         run: npm run build --workspace=api-backend
       - name: Test API
         run: npm test --workspace=api-backend -- --passWithNoTests
-      - name: End-to-end tests (guards, health, security headers)
+      - name: End-to-end tests (guards, health, security headers, database races)
         run: npm run test:e2e --workspace=api-backend
         env:
           JWT_SECRET: ci-only-secret-0123456789abcdef
+          DATABASE_URL: postgresql://postgres:ci@localhost:5432/ci
       - name: Dependency scan (production dependencies)
         run: npm audit --omit=dev --audit-level=critical
         continue-on-error: true
