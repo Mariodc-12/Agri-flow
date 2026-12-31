@@ -193,9 +193,17 @@ export class AdminService {
     const target = await this.prisma.farmer.findUnique({ where: { id: userId } });
     if (!target) throw new NotFoundException('Account not found.');
     if (target.isAdmin) throw new ForbiddenException('Administrator accounts cannot be deleted here.');
-    const deals = await this.prisma.transaction.count({ where: { OR: [{ farmerId: userId }, { buyerId: userId }] } });
+    const [deals, bookings] = await Promise.all([
+      this.prisma.transaction.count({ where: { OR: [{ farmerId: userId }, { buyerId: userId }] } }),
+      this.prisma.equipmentBooking.count({
+        where: { OR: [{ renterId: userId }, { ownerId: userId }] },
+      }),
+    ]);
     if (deals > 0) {
       throw new BadRequestException('This account has deal history, so it cannot be deleted. Suspend it instead.');
+    }
+    if (bookings > 0) {
+      throw new BadRequestException('This account has rental booking history or commitments, so it cannot be deleted. Suspend it instead.');
     }
     const [products, machines] = await Promise.all([
       this.prisma.product.findMany({ where: { farmerId: userId }, select: { images: true } }),
