@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SmsService } from '../notifications/sms.service';
 import { NotificationService  } from '../notifications/notification.service';
 import { ReservationExpiryService, paymentWindowMs } from './reservation-expiry.service';
+import { roundMoney } from '../utils/money';
 
 /** Days a buyer has to confirm or dispute after the seller marks delivery (DELIVERY_AUTO_CONFIRM_DAYS, default 5). */
 export function autoConfirmDays(): number {
@@ -23,7 +24,6 @@ export function coarsePin(lat: unknown, lng: unknown): { lat?: number; lng?: num
 
 /** Listing pages: default and hard cap keep one request from loading the whole table. */
 const MAX_PAGE = 300;
-const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 const PRODUCT_UNITS = new Set(['bags', 'kg', 'tons', 'crates', 'baskets']);
 function pageSize(v: unknown) {
   const n = Math.floor(Number(v));
