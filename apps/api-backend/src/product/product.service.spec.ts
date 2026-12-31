@@ -60,6 +60,7 @@ describe('ProductService account permissions', () => {
     const base = { farmerId: 'farmer-1', crop: 'Maize', quantity: 10, price: 1500, unit: 'bags', location: 'Ibadan' };
     await expect(service.create({ ...base, price: 0 })).rejects.toThrow('valid price');
     await expect(service.create({ ...base, price: -1 })).rejects.toThrow('valid price');
+    await expect(service.create({ ...base, price: 1e12 })).rejects.toThrow('valid price');
     await expect(service.create({ ...base, quantity: -5 })).rejects.toThrow('valid quantity');
     await expect(service.create({ ...base, quantity: 0 })).rejects.toThrow('valid quantity');
     expect(prisma.product.create).not.toHaveBeenCalled();
