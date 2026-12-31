@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 27 },
   typeCard: { width: '48%', flexGrow: 1, minHeight: 104, padding: 10, borderRadius: 11, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, flexDirection: 'row', alignItems: 'center', gap: 10 },
   typeCardNarrow: { flexDirection: 'column', alignItems: 'flex-start' },
-  typeCopyNarrow: { flex: 0, alignSelf: 'stretch' },
+  typeCopyNarrow: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' },
   typeCardActive: { borderColor: COLORS.green, backgroundColor: '#EEF5F0' },
   typePhoto: { width: 62, height: 62, borderRadius: 9, backgroundColor: COLORS.pale },
   typeCopy: { flex: 1, minWidth: 0 },
