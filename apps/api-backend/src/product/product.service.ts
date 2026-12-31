@@ -169,7 +169,7 @@ export class ProductService {
         name,
         type,
         description: typeof data.description === 'string' ? data.description.trim() : null,
-        rentalRate,
+        rentalRate: roundMoney(rentalRate),
         rateUnit,
         location,
         ownerId: data.ownerId,
