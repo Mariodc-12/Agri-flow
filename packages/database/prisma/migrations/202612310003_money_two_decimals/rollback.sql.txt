@@ -1,0 +1,6 @@
+ALTER TABLE "Product" DROP CONSTRAINT "Product_price_2dp";
+ALTER TABLE "Transaction" DROP CONSTRAINT "Transaction_money_2dp";
+ALTER TABLE "Payment" DROP CONSTRAINT "Payment_amount_2dp";
+ALTER TABLE "Equipment" DROP CONSTRAINT "Equipment_rate_2dp";
+ALTER TABLE "EquipmentBooking" DROP CONSTRAINT "EquipmentBooking_money_2dp";
+ALTER TABLE "BuyRequestReply" DROP CONSTRAINT "BuyRequestReply_price_2dp";

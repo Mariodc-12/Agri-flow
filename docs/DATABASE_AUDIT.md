@@ -178,3 +178,9 @@ Add every step as a **new** migration file (never edit old ones) and record it i
 11. **Schema drift check in CI:** `prisma migrate diff` from migrations to schema must report nothing.
 12. **Legacy claim:** claiming a passwordless account without a valid phone code → rejected.
 13. **Nightly integrity query:** the orphan / duplicate / inconsistency counts from section 4 as a SQL file; any non-zero result fails loudly.
+
+## Status after the fixes (2026-12-31)
+
+Applied to the live database and merged: `202612310001_integrity_constraints` (CHECKs, 14 foreign keys, indexes, one open deal per product, no overlapping approved bookings, one live KYC ID), `202612310002_status_checks` (valid status values for Product, settlement, dispute and KYC), `202612310003_money_two_decimals` (money columns hold at most 2 decimals). Prisma packages are pinned. `packages/database/tests/constraints.sql` runs in CI and fails if any of these rules stops rejecting bad data.
+
+Deliberately not done: converting money columns to `NUMERIC(14,2)` / Prisma `Decimal`. The 2-decimal CHECK gives the same protection without changing every amount in the API and apps to a string-serialised type. Revisit if amounts ever need more than ~15 significant digits. Transaction.status / paymentStatus and other free-text statuses are not yet locked (too many code paths to confirm safely); the legacy stuck LOCKED+UNPAID deal still needs a human decision.

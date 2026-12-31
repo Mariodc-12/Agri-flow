@@ -39,6 +39,10 @@ jobs:
             echo "Applying $dir"
             psql -h localhost -U postgres -d ci -v ON_ERROR_STOP=1 -q -f "$dir/migration.sql"
           done
+      - name: Database integrity tests (constraints must reject bad data)
+        env:
+          PGPASSWORD: ci
+        run: psql -h localhost -U postgres -d ci -v ON_ERROR_STOP=1 -q -f packages/database/tests/constraints.sql
       - name: Build API
         run: npm run build --workspace=api-backend
       - name: Test API
