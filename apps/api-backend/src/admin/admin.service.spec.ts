@@ -81,6 +81,7 @@ describe('AdminService account edit and delete', () => {
   const prisma: any = {
     farmer: { findUnique: jest.fn() },
     transaction: { count: jest.fn() },
+    equipmentBooking: { count: jest.fn().mockResolvedValue(0) },
     product: { findMany: jest.fn().mockResolvedValue([]) },
     equipment: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn((fn: any) => fn(tx)),
@@ -93,13 +94,23 @@ describe('AdminService account edit and delete', () => {
   it('refuses to delete an account that has deals', async () => {
     asAdmin({ id: 'u1', isAdmin: false, phone: '1' });
     prisma.transaction.count.mockResolvedValue(2);
+    prisma.equipmentBooking.count.mockResolvedValue(0);
     await expect(service.deleteUser('a1', 'u1')).rejects.toThrow('deal history');
+    expect(tx.farmer.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuses to delete an account with rental booking history', async () => {
+    asAdmin({ id: 'u1', isAdmin: false, phone: '0801', name: 'T', email: null, username: null });
+    prisma.transaction.count.mockResolvedValue(0);
+    prisma.equipmentBooking.count.mockResolvedValue(1);
+    await expect(service.deleteUser('a1', 'u1')).rejects.toThrow('rental booking history');
     expect(tx.farmer.delete).not.toHaveBeenCalled();
   });
 
   it('deletes a clean account and audits it', async () => {
     asAdmin({ id: 'u1', isAdmin: false, phone: '0801', name: 'T', email: null, username: null });
     prisma.transaction.count.mockResolvedValue(0);
+    prisma.equipmentBooking.count.mockResolvedValue(0);
     await service.deleteUser('a1', 'u1');
     expect(tx.farmer.delete).toHaveBeenCalledWith({ where: { id: 'u1' } });
     expect(tx.adminAuditLog.create).toHaveBeenCalled();

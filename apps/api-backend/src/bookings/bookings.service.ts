@@ -22,7 +22,7 @@ export function parseDay(raw: unknown): Date {
 /** Last day the booking occupies. Hours stay within one day; weeks run 7 days each. */
 export function bookingEnd(start: Date, rateUnit: string, units: number): Date {
   const days = rateUnit === 'week' ? units * 7 : rateUnit === 'day' ? units : 1;
-  return new Date(start.getTime() + (days - 1) * DAY);
+  return new Date(start.getTime() + days * DAY - 1);
 }
 
 @Injectable()
@@ -48,7 +48,9 @@ export class BookingsService {
     if (equipment.availability !== 'AVAILABLE') throw new BadRequestException('This equipment is not available right now.');
 
     const start = parseDay(body?.startDate);
-    const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+    // Booking dates are UTC-midnight calendar dates; compare against the Lagos day.
+    const lagosNow = new Date(Date.now() + 60 * 60 * 1000);
+    const today = new Date(Date.UTC(lagosNow.getUTCFullYear(), lagosNow.getUTCMonth(), lagosNow.getUTCDate()) - 60 * 60 * 1000);
     if (start.getTime() < today.getTime()) throw new BadRequestException('The start date cannot be in the past.');
     if (start.getTime() > today.getTime() + 180 * DAY) throw new BadRequestException('You can book up to 180 days ahead.');
 
@@ -124,10 +126,7 @@ export class BookingsService {
     const { b, name } = await this.load(id);
     if (b.ownerId !== ownerId) throw new ForbiddenException('Only the equipment owner can approve this.');
     if (b.status !== 'REQUESTED') throw new BadRequestException('This request was already handled.');
-    if (b.endDate.getTime() < Date.now() - DAY) throw new BadRequestException('These dates have already passed.');
-    if ((await this.overlapping(b.equipmentId, b.startDate, b.endDate, 'APPROVED', id)).length) {
-      throw new BadRequestException('You already confirmed another booking on those dates.');
-    }
+    if (b.endDate.getTime() < Date.now()) throw new BadRequestException('These dates have already passed.');
     const payOnline = rentalPaymentsOn();
     if (payOnline) {
       const owner = await this.prisma.farmer.findUnique({ where: { id: ownerId }, select: { bankName: true, bankAccountNumber: true, bankAccountName: true } });
@@ -136,11 +135,32 @@ export class BookingsService {
       }
     }
     const due = new Date(Math.max(Math.min(Date.now() + 48 * 3600 * 1000, b.startDate.getTime() + DAY), Date.now() + 6 * 3600 * 1000));
-    const claimed = await this.prisma.equipmentBooking.updateMany({
-      where: { id, status: 'REQUESTED' },
-      data: payOnline ? { status: 'APPROVED', paymentStatus: 'UNPAID', paymentDueAt: due } : { status: 'APPROVED' },
+    const result = await this.prisma.$transaction(async (tx) => {
+      // Serialize approvals for this equipment, then re-check overlap while holding the lock.
+      await tx.$queryRaw`SELECT "id" FROM "Equipment" WHERE "id" = ${b.equipmentId} FOR UPDATE`;
+      const overlaps = await tx.equipmentBooking.findMany({
+        where: { equipmentId: b.equipmentId, status: 'APPROVED', startDate: { lte: b.endDate }, endDate: { gte: b.startDate }, id: { not: id } },
+        select: { id: true },
+        take: 1,
+      });
+      if (overlaps.length) throw new BadRequestException('You already confirmed another booking on those dates.');
+      const claimed = await tx.equipmentBooking.updateMany({
+        where: { id, ownerId, status: 'REQUESTED' },
+        data: payOnline ? { status: 'APPROVED', paymentStatus: 'UNPAID', paymentDueAt: due } : { status: 'APPROVED' },
+      });
+      if (claimed.count !== 1) throw new BadRequestException('This request was already handled.');
+      const clashes = await tx.equipmentBooking.findMany({
+        where: { equipmentId: b.equipmentId, status: 'REQUESTED', startDate: { lte: b.endDate }, endDate: { gte: b.startDate }, id: { not: id } },
+        select: { id: true, renterId: true },
+      });
+      if (clashes.length) {
+        await tx.equipmentBooking.updateMany({
+          where: { id: { in: clashes.map((c) => c.id) }, status: 'REQUESTED' },
+          data: { status: 'DECLINED', ownerNote: 'Those dates were taken by another booking.' },
+        });
+      }
+      return { clashes };
     });
-    if (claimed.count !== 1) throw new BadRequestException('This request was already handled.');
     await this.notifications.create(
       b.renterId,
       payOnline
@@ -148,11 +168,8 @@ export class BookingsService {
         : `Your booking of ${name} from ${fmt(b.startDate)} to ${fmt(b.endDate)} was approved. Contact the owner to agree pickup and payment.`,
       'BOOKING_APPROVED',
     );
-    // Requests that now clash with this confirmed booking cannot be honoured.
-    const clashes = await this.overlapping(b.equipmentId, b.startDate, b.endDate, 'REQUESTED', id);
-    for (const c of clashes) {
-      const r = await this.prisma.equipmentBooking.updateMany({ where: { id: c.id, status: 'REQUESTED' }, data: { status: 'DECLINED', ownerNote: 'Those dates were taken by another booking.' } });
-      if (r.count === 1) await this.notifications.create(c.renterId, `Your request for ${name} was declined because those dates were taken.`, 'BOOKING_DECLINED');
+    for (const clash of result.clashes) {
+      await this.notifications.create(clash.renterId, `Your request for ${name} was declined because those dates were taken.`, 'BOOKING_DECLINED').catch(() => undefined);
     }
     return { status: 'APPROVED' };
   }
