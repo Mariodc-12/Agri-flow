@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   line: { fontSize: 13.5, fontWeight: '700', color: '#12271F' },
   sub: { marginTop: 4, fontSize: 12.5, color: '#52665E', lineHeight: 18 },
   row: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  input: { flex: 1, borderWidth: 1, borderColor: '#CBD5D0', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, color: '#12271F', backgroundColor: '#fff' },
+  input: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: '#CBD5D0', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, color: '#12271F', backgroundColor: '#fff' },
   secondary: { borderWidth: 1, borderColor: '#1B4D3E', paddingHorizontal: 14, justifyContent: 'center', borderRadius: 10, backgroundColor: '#fff' },
   secondaryText: { color: '#1B4D3E', fontWeight: '700', fontSize: 13 },
   primary: { marginTop: 10, backgroundColor: '#1B4D3E', paddingVertical: 11, borderRadius: 12, alignItems: 'center' },

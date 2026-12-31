@@ -20,6 +20,7 @@ import {
   ActivityIndicator,
   Linking,
   Alert,
+  useWindowDimensions,
 } from 'react-native';
 
 interface MachineryScreenProps {
@@ -52,6 +53,8 @@ const EQUIPMENT_TYPES = [
 ];
 
 export default function MachineryScreen({ user, onOpenBookings }: MachineryScreenProps) {
+  // Two cards per row leave too little room beside the photo on phones.
+  const narrow = useWindowDimensions().width < 480;
   const t = useT();
   const [bookingFor, setBookingFor] = useState<any | null>(null);
   const [query, setQuery] = useState('');
@@ -175,7 +178,7 @@ export default function MachineryScreen({ user, onOpenBookings }: MachineryScree
             return (
               <TouchableOpacity
                 key={item.id}
-                style={[styles.typeCard, active && styles.typeCardActive]}
+                style={[styles.typeCard, narrow && styles.typeCardNarrow, active && styles.typeCardActive]}
                 onPress={() => setSelectedType(active ? 'All' : item.id)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
@@ -187,7 +190,7 @@ export default function MachineryScreen({ user, onOpenBookings }: MachineryScree
                   resizeMode="cover"
                   accessibilityLabel={item.title + ' equipment'}
                 />
-                <View style={styles.typeCopy}>
+                <View style={[styles.typeCopy, narrow && styles.typeCopyNarrow]}>
                   <Text style={styles.typeTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>{item.title}</Text>
                   <Text style={styles.typeDetail}>{item.detail}</Text>
                 </View>
@@ -337,6 +340,8 @@ const styles = StyleSheet.create({
   sectionNote: { color: COLORS.muted, fontSize: 11, marginTop: 4 },
   typeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 27 },
   typeCard: { width: '48%', flexGrow: 1, minHeight: 104, padding: 10, borderRadius: 11, backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  typeCardNarrow: { flexDirection: 'column', alignItems: 'flex-start' },
+  typeCopyNarrow: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' },
   typeCardActive: { borderColor: COLORS.green, backgroundColor: '#EEF5F0' },
   typePhoto: { width: 62, height: 62, borderRadius: 9, backgroundColor: COLORS.pale },
   typeCopy: { flex: 1, minWidth: 0 },
@@ -362,8 +367,8 @@ const styles = StyleSheet.create({
   equipmentPrice: { color: COLORS.deep, fontSize: 15, fontWeight: '800', textAlign: 'right' },
   equipmentUnit: { color: COLORS.secondary, fontSize: 10, fontWeight: '500' },
   equipmentDescription: { color: COLORS.secondary, fontSize: 12, lineHeight: 18, marginTop: 11 },
-  equipmentFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 14 },
-  ownerBlock: { flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0, paddingRight: 8 },
+  equipmentFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8, marginTop: 14 },
+  ownerBlock: { flexDirection: 'row', alignItems: 'center', flexGrow: 1, flexShrink: 1, flexBasis: 170, minWidth: 0 },
   ownerName: { color: COLORS.ink, fontSize: 12, fontWeight: '700' },
   contactOwnerButton: { backgroundColor: COLORS.deep, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 7 },
   contactOwnerText: { color: COLORS.white, fontSize: 11, fontWeight: '700' },

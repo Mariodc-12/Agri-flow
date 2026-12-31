@@ -690,6 +690,7 @@ const styles = StyleSheet.create({
   },
   input: { 
     flex: 1,
+    minWidth: 0,
     height: 50,
     fontSize: 15, 
     color: '#0F172A' 

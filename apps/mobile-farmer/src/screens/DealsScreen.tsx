@@ -602,11 +602,15 @@ const styles = StyleSheet.create({
   },
   headerLeft: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
-    flex: 1
+    flex: 1,
+    minWidth: 0,
+    marginRight: 8
   },
   cropText: { 
+    flexShrink: 1,
     fontSize: 18, 
     fontWeight: '700', 
     color: '#0F172A' 
