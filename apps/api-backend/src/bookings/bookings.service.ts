@@ -1,4 +1,6 @@
 import { rentalPaymentsOn } from '../payments/rental-payments.service';
+import { lagosEndOfDay, lagosStartOfDay, lagosToday } from '../common/lagos';
+import { round2 } from '../common/money';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notifications/notification.service';
@@ -48,7 +50,7 @@ export class BookingsService {
     if (equipment.availability !== 'AVAILABLE') throw new BadRequestException('This equipment is not available right now.');
 
     const start = parseDay(body?.startDate);
-    const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+    const today = lagosToday();
     if (start.getTime() < today.getTime()) throw new BadRequestException('The start date cannot be in the past.');
     if (start.getTime() > today.getTime() + 180 * DAY) throw new BadRequestException('You can book up to 180 days ahead.');
 
@@ -58,7 +60,8 @@ export class BookingsService {
       throw new BadRequestException(`Choose between 1 and ${max} ${equipment.rateUnit}${max > 1 ? 's' : ''}.`);
     }
     const note = body?.note ? String(body.note).trim().slice(0, 300) : null;
-    const end = bookingEnd(start, equipment.rateUnit, units);
+    // Stored as the last moment of the last day, so "after the rental ends" means after that whole day.
+    const end = lagosEndOfDay(bookingEnd(start, equipment.rateUnit, units));
 
     if ((await this.overlapping(equipment.id, start, end, 'APPROVED')).length) {
       throw new BadRequestException('The owner already has a confirmed booking on those dates. Choose other dates.');
@@ -66,10 +69,14 @@ export class BookingsService {
     const open = await this.prisma.equipmentBooking.count({ where: { equipmentId: equipment.id, renterId, status: 'REQUESTED' } });
     if (open >= 1) throw new BadRequestException('You already have a pending request for this equipment.');
 
-    const total = Math.round(equipment.rentalRate * units * 100) / 100;
-    const booking = await this.prisma.equipmentBooking.create({
-      data: { equipmentId: equipment.id, renterId, ownerId: equipment.ownerId, startDate: start, endDate: end, units, totalAmount: total, note },
-    });
+    const total = round2(equipment.rentalRate * units);
+    const booking = await this.prisma.equipmentBooking
+      .create({ data: { equipmentId: equipment.id, renterId, ownerId: equipment.ownerId, startDate: start, endDate: end, units, totalAmount: total, note } })
+      .catch((e: any) => {
+        // The database allows one pending request per renter and machine.
+        if (e?.code === 'P2002') throw new BadRequestException('You already have a pending request for this equipment.');
+        throw e;
+      });
     const renter = await this.prisma.farmer.findUnique({ where: { id: renterId }, select: { name: true } });
     await this.notifications.create(
       equipment.ownerId,
@@ -124,7 +131,7 @@ export class BookingsService {
     const { b, name } = await this.load(id);
     if (b.ownerId !== ownerId) throw new ForbiddenException('Only the equipment owner can approve this.');
     if (b.status !== 'REQUESTED') throw new BadRequestException('This request was already handled.');
-    if (b.endDate.getTime() < Date.now() - DAY) throw new BadRequestException('These dates have already passed.');
+    if (b.endDate.getTime() < lagosToday().getTime()) throw new BadRequestException('These dates have already passed.');
     const payOnline = rentalPaymentsOn();
     if (payOnline) {
       const owner = await this.prisma.farmer.findUnique({ where: { id: ownerId }, select: { bankName: true, bankAccountNumber: true, bankAccountName: true } });
@@ -177,7 +184,7 @@ export class BookingsService {
     if (b.paymentStatus === 'PENDING_CONFIRMATION') throw new BadRequestException('Your bank transfer is being checked. You can cancel once AgriFlow has confirmed it.');
     if (b.disputeStatus === 'OPEN') throw new BadRequestException('A problem is being reviewed by AgriFlow.');
     const paid = b.paymentStatus === 'PAID';
-    if (paid && userId === b.renterId && b.startDate.getTime() - Date.now() < DAY) {
+    if (paid && userId === b.renterId && lagosStartOfDay(b.startDate).getTime() - Date.now() < DAY) {
       throw new BadRequestException('It is too late to cancel a paid booking. Contact the owner, or report a problem if something is wrong.');
     }
     const claimed = await this.prisma.equipmentBooking.updateMany({

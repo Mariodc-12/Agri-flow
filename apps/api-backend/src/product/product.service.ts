@@ -3,6 +3,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SmsService } from '../notifications/sms.service';
 import { NotificationService  } from '../notifications/notification.service';
 import { ReservationExpiryService, paymentWindowMs } from './reservation-expiry.service';
+import { PRODUCT_UNITS, cleanText, ownImages, positiveNumber } from './listing-input';
+import { dealFee } from '../common/money';
 
 /** Days a buyer has to confirm or dispute after the seller marks delivery (DELIVERY_AUTO_CONFIRM_DAYS, default 5). */
 export function autoConfirmDays(): number {
@@ -57,15 +59,17 @@ export class ProductService {
 
   async create(data: any) {
     await this.assertVerified(data.farmerId);
+    const unit = String(data.unit ?? '').trim().toLowerCase();
+    if (!PRODUCT_UNITS.includes(unit)) throw new BadRequestException('Choose a unit.');
     return this.prisma.product.create({
       data: {
-        crop: data.crop,
-        quantity: data.quantity,
-        price: data.price,
-        unit: data.unit,
-        location: data.location,
+        crop: cleanText(data.crop, 'crop', 2, 60),
+        quantity: positiveNumber(data.quantity, 'quantity', 1e7),
+        price: positiveNumber(data.price, 'price', 1e10),
+        unit,
+        location: cleanText(data.location, 'location', 2, 120),
         farmerId: data.farmerId,
-        images: Array.isArray(data.images) ? data.images : [],
+        images: ownImages(data.images),
         ...coarsePin(data.lat, data.lng),
       },
     });
@@ -128,21 +132,16 @@ export class ProductService {
 
   async createEquipment(data: any) {
     await this.assertVerified(data.ownerId);
-    const name = typeof data.name === 'string' ? data.name.trim() : '';
-    const type = typeof data.type === 'string' ? data.type.trim() : '';
-    const location = typeof data.location === 'string' ? data.location.trim() : '';
-    const rateUnit = typeof data.rateUnit === 'string' ? data.rateUnit.trim() : '';
-    const rentalRate = Number(data.rentalRate);
-
-    if (!name || !type || !location || !rateUnit || !data.ownerId) {
-      throw new BadRequestException('Name, equipment type, location, rental rate unit and owner are required.');
-    }
-    if (!Number.isFinite(rentalRate) || rentalRate <= 0) {
-      throw new BadRequestException('Enter a valid rental rate greater than zero.');
-    }
+    const name = cleanText(data.name, 'equipment name', 2, 80);
+    const type = cleanText(data.type, 'equipment type', 2, 40);
+    const location = cleanText(data.location, 'location', 2, 120);
+    const rateUnit = String(data.rateUnit ?? '').trim();
     if (!['hour', 'day', 'week'].includes(rateUnit)) {
       throw new BadRequestException('Rental rate unit must be hour, day or week.');
     }
+    const rentalRate = positiveNumber(data.rentalRate, 'rental rate', 1e9);
+    const description = typeof data.description === 'string' ? data.description.trim().slice(0, 1000) : '';
+    const images = ownImages(data.images);
 
     const owner = await this.prisma.farmer.findUnique({ where: { id: data.ownerId } });
     if (!owner) throw new NotFoundException('Equipment owner not found.');
@@ -151,12 +150,12 @@ export class ProductService {
       data: {
         name,
         type,
-        description: typeof data.description === 'string' ? data.description.trim() : null,
+        description: description || null,
         rentalRate,
         rateUnit,
         location,
         ownerId: data.ownerId,
-        images: Array.isArray(data.images) ? data.images.filter((image: unknown) => typeof image === 'string') : [],
+        images,
       },
       include: { owner: { select: { name: true, phone: true, location: true } } },
     });
@@ -289,7 +288,7 @@ export class ProductService {
     }
 
     const amount = this.validOfferAmount(proposedAmount, product.price);
-    const serviceFee = amount * 0.03; // AgriFlow 3% revenue
+    const serviceFee = dealFee(amount); // AgriFlow 3% revenue
 
     const offer = await this.prisma.transaction.create({
       data: {
@@ -301,6 +300,10 @@ export class ProductService {
         status: 'PENDING',
         offerBy: 'BUYER',
       },
+    }).catch((e: any) => {
+      // The database allows one pending offer per buyer and listing.
+      if (e?.code === 'P2002') throw new BadRequestException('You already have a pending offer on this product.');
+      throw e;
     });
 
     await this.sms.sendSms(
@@ -342,7 +345,7 @@ export class ProductService {
     const me = userId === offer.farmerId ? 'FARMER' : 'BUYER';
     const claimed = await this.prisma.transaction.updateMany({
       where: { id: transactionId, status: 'PENDING', offerBy: offer.offerBy },
-      data: { totalAmount: price, serviceFee: price * 0.03, offerBy: me },
+      data: { totalAmount: price, serviceFee: dealFee(price), offerBy: me },
     });
     if (claimed.count !== 1) throw new BadRequestException('This offer just changed. Refresh and try again.');
     const otherId = me === 'FARMER' ? offer.buyerId : offer.farmerId;

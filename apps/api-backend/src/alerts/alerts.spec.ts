@@ -9,6 +9,8 @@ function alertsSvc(over: any = {}) {
     product: { aggregate: jest.fn().mockResolvedValue({ _min: { price: 800 }, _avg: { price: 1000 } }) },
     ...over,
   };
+  prisma.$executeRaw = jest.fn();
+  prisma.$transaction = jest.fn((fn: any) => fn(prisma));
   const notifications: any = { create: jest.fn().mockResolvedValue({}) };
   return { svc: new AlertsService(prisma, notifications), prisma, notifications };
 }
@@ -62,6 +64,8 @@ function reqSvc(user: any = { id: 'f1', name: 'Ada Obi', isAdmin: false, kycStat
     buyRequestReply: { create: jest.fn(async (a: any) => a.data) },
     product: { findFirst: jest.fn() },
   };
+  prisma.$executeRaw = jest.fn();
+  prisma.$transaction = jest.fn((fn: any) => fn(prisma));
   const notifications: any = { create: jest.fn().mockResolvedValue({}) };
   return { svc: new RequestsService(prisma, notifications), prisma, notifications };
 }

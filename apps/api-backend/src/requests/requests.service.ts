@@ -2,6 +2,8 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notifications/notification.service';
 
+import { lockFor } from '../common/user-lock';
+
 const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 const DAY = 24 * 3600 * 1000;
 const MAX_OPEN = 5;
@@ -31,10 +33,13 @@ export class RequestsService {
     if (!UNITS.includes(unit)) throw new BadRequestException('Choose a unit.');
     if (location.length < 2) throw new BadRequestException('Enter where you need it delivered.');
     if (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice <= 0 || maxPrice > 1e10)) throw new BadRequestException('Enter a valid price per unit, or leave it empty.');
-    const open = await this.prisma.buyRequest.count({ where: { buyerId: userId, status: 'OPEN', expiresAt: { gt: new Date() } } });
-    if (open >= MAX_OPEN) throw new BadRequestException(`You can have ${MAX_OPEN} open requests. Close one first.`);
-    return this.prisma.buyRequest.create({
-      data: { buyerId: userId, crop, quantity, unit, maxPrice, location, note: note || null, expiresAt: new Date(Date.now() + 30 * DAY) },
+    return this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, 'requests:' + userId);
+      const open = await tx.buyRequest.count({ where: { buyerId: userId, status: 'OPEN', expiresAt: { gt: new Date() } } });
+      if (open >= MAX_OPEN) throw new BadRequestException(`You can have ${MAX_OPEN} open requests. Close one first.`);
+      return tx.buyRequest.create({
+        data: { buyerId: userId, crop, quantity, unit, maxPrice, location, note: note || null, expiresAt: new Date(Date.now() + 30 * DAY) },
+      });
     });
   }
 

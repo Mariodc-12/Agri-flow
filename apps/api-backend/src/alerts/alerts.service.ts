@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, Logger, NotFoundException } from '@nes
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notifications/notification.service';
 
+import { lockFor } from '../common/user-lock';
+
 const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 const MAX_ACTIVE = 10;
 
@@ -17,9 +19,12 @@ export class AlertsService {
     if (crop.length < 2) throw new BadRequestException('Enter the crop name.');
     if (direction !== 'BELOW' && direction !== 'ABOVE') throw new BadRequestException('Choose Below or Above.');
     if (!Number.isFinite(target) || target <= 0 || target > 1e9) throw new BadRequestException('Enter a price greater than zero.');
-    const active = await this.prisma.priceAlert.count({ where: { userId, active: true } });
-    if (active >= MAX_ACTIVE) throw new BadRequestException(`You can have ${MAX_ACTIVE} active alerts. Delete one first.`);
-    return this.prisma.priceAlert.create({ data: { userId, crop, direction, target: Math.round(target) } });
+    return this.prisma.$transaction(async (tx) => {
+      await lockFor(tx, 'alerts:' + userId);
+      const active = await tx.priceAlert.count({ where: { userId, active: true } });
+      if (active >= MAX_ACTIVE) throw new BadRequestException(`You can have ${MAX_ACTIVE} active alerts. Delete one first.`);
+      return tx.priceAlert.create({ data: { userId, crop, direction, target: Math.round(target) } });
+    });
   }
 
   mine(userId: string) {

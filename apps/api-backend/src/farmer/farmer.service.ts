@@ -209,8 +209,9 @@ export class FarmerService {
     if (duplicate) throw new BadRequestException('This ID number is already linked to another AgriFlow account.');
     await this.assertAuthenticatedKycAsset(userId, idPublicId);
 
-    const updated = await this.prisma.farmer.update({
-      where: { id: userId },
+    // Only if the status is still the one read above: an admin may have decided in the meantime.
+    const claimed = await this.prisma.farmer.updateMany({
+      where: { id: userId, kycStatus: user.kycStatus },
       data: {
         kycStatus: 'PENDING',
         kycIdType: idType,
@@ -222,8 +223,13 @@ export class FarmerService {
         kycNote: null,
         kycSubmittedAt: new Date(),
       },
+    }).catch((e: any) => {
+      if (e?.code === 'P2002') throw new BadRequestException('This ID number is already linked to another AgriFlow account.');
+      throw e;
     });
-    return toPublicFarmer(updated);
+    if (claimed.count !== 1) throw new BadRequestException('Your verification status just changed. Refresh and try again.');
+    const updated = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    return toPublicFarmer(updated!);
   }
 
   // --- KYC: admin side ---
@@ -278,8 +284,9 @@ export class FarmerService {
     }
     const verified = status === 'VERIFIED';
     const updated = await this.prisma.$transaction(async (tx) => {
-      const changed = await tx.farmer.update({
-        where: { id: farmerId },
+      // Decide only on the submission that was reviewed, not on one sent since.
+      const claimed = await tx.farmer.updateMany({
+        where: { id: farmerId, kycStatus: farmer.kycStatus, kycIdPublicId: farmer.kycIdPublicId },
         data: {
           kycStatus: status,
           kycNote: note?.trim() || null,
@@ -287,6 +294,8 @@ export class FarmerService {
           verifiedBy: verified ? adminId : null,
         },
       });
+      if (claimed.count !== 1) throw new BadRequestException('This submission changed while you were reviewing it. Refresh and check again.');
+      const changed = (await tx.farmer.findUnique({ where: { id: farmerId } }))!;
       await tx.adminAuditLog.create({
         data: {
           adminId,

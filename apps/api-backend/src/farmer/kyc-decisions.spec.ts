@@ -6,11 +6,10 @@ const noop = { create: jest.fn(), sendSms: jest.fn() } as any;
 
 function make(farmer: any) {
   const prisma: any = {
-    farmer: { findUnique: jest.fn().mockResolvedValue(farmer), update: jest.fn() },
+    farmer: { findUnique: jest.fn().mockResolvedValue(farmer), update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     adminAuditLog: { create: jest.fn() },
     $transaction: jest.fn(async (fn: any) => fn(prisma)),
   };
-  prisma.farmer.update.mockResolvedValue({ ...farmer, kycStatus: 'VERIFIED' });
   return { svc: new FarmerService(prisma, admin, noop, noop), prisma };
 }
 
@@ -28,13 +27,13 @@ describe('FarmerService KYC decisions', () => {
   it('refuses to verify a farmer who has no pending ID submission', async () => {
     const { svc, prisma } = make({ id: 'f1', kycStatus: 'UNVERIFIED', phone: '0800' });
     await expect(svc.verify('a1', 'f1')).rejects.toBeInstanceOf(BadRequestException);
-    expect(prisma.farmer.update).not.toHaveBeenCalled();
+    expect(prisma.farmer.updateMany).not.toHaveBeenCalled();
   });
 
   it('verifies a pending submission and writes an audit record', async () => {
     const { svc, prisma } = make({ id: 'f1', kycStatus: 'PENDING', kycIdPublicId: 'kyc/f1/x', phone: '0800' });
     await svc.verify('a1', 'f1');
-    expect(prisma.farmer.update).toHaveBeenCalled();
+    expect(prisma.farmer.updateMany).toHaveBeenCalled();
     expect(prisma.adminAuditLog.create).toHaveBeenCalled();
   });
 

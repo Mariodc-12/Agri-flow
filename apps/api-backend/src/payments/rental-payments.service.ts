@@ -13,6 +13,7 @@ import {
 import { verifiedImageUrl } from './cloudinary';
 import { autoPayoutEnabled, autoPayoutLimit, executeTransfer, payoutProvider, refundCard, TransferState, verifyTransfer } from './payouts';
 
+import { round2 } from '../common/money';
 const naira = (n: number) => `₦${Math.round(n).toLocaleString('en-NG')}`;
 const newReference = () => `AGF-${randomBytes(6).toString('hex').toUpperCase()}`;
 const DAY = 24 * 3600 * 1000;
@@ -133,7 +134,7 @@ export class RentalPaymentsService {
       const booking = await tx.equipmentBooking.findUnique({ where: { id: payment.transactionId } });
       const locked = await tx.equipmentBooking.updateMany({
         where: { id: payment.transactionId, status: 'APPROVED', paymentStatus: { in: ['UNPAID', 'PENDING_CONFIRMATION'] } },
-        data: { paymentStatus: 'PAID', paymentPaidAt: new Date(), paymentMethod: payment.method, paymentReference: payment.reference, serviceFee: Math.round((booking?.totalAmount ?? 0) * RENTAL_FEE_RATE * 100) / 100 },
+        data: { paymentStatus: 'PAID', paymentPaidAt: new Date(), paymentMethod: payment.method, paymentReference: payment.reference, serviceFee: round2((booking?.totalAmount ?? 0) * RENTAL_FEE_RATE) },
       });
       if (locked.count !== 1) {
         await tx.payment.update({ where: { id: paymentId }, data: { status: 'NEEDS_REFUND', note: 'Paid after the booking was no longer open. Refund the renter.' } });

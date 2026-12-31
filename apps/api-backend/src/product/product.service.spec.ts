@@ -50,7 +50,7 @@ describe('ProductService account permissions', () => {
     prisma.farmer.findUnique.mockResolvedValue(farmer);
     prisma.product.create.mockResolvedValue(listing);
 
-    await expect(service.create({ farmerId: 'farmer-1', crop: 'Maize' })).resolves.toEqual(listing);
+    await expect(service.create({ farmerId: 'farmer-1', crop: 'Maize', quantity: 5, price: 1000, unit: 'bags', location: 'Ibadan' })).resolves.toEqual(listing);
     expect(prisma.product.create).toHaveBeenCalled();
   });
 });
