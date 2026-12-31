@@ -50,7 +50,29 @@ describe('ProductService account permissions', () => {
     prisma.farmer.findUnique.mockResolvedValue(farmer);
     prisma.product.create.mockResolvedValue(listing);
 
-    await expect(service.create({ farmerId: 'farmer-1', crop: 'Maize' })).resolves.toEqual(listing);
+    await expect(service.create({ farmerId: 'farmer-1', crop: 'Maize', quantity: 10, price: 1500, unit: 'bags', location: 'Ibadan' })).resolves.toEqual(listing);
     expect(prisma.product.create).toHaveBeenCalled();
   });
+  it('rejects zero or negative listing prices and quantities on the server', async () => {
+    prisma.farmer.findUnique.mockResolvedValue({
+      id: 'farmer-1', accountType: 'FARMER', isSuspended: false, isAdmin: false, kycStatus: 'VERIFIED',
+    });
+    const base = { farmerId: 'farmer-1', crop: 'Maize', quantity: 10, price: 1500, unit: 'bags', location: 'Ibadan' };
+    await expect(service.create({ ...base, price: 0 })).rejects.toThrow('valid price');
+    await expect(service.create({ ...base, price: -1 })).rejects.toThrow('valid price');
+    await expect(service.create({ ...base, quantity: -5 })).rejects.toThrow('valid quantity');
+    await expect(service.create({ ...base, quantity: 0 })).rejects.toThrow('valid quantity');
+    expect(prisma.product.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects untrusted image URLs and more than five listing images', async () => {
+    prisma.farmer.findUnique.mockResolvedValue({
+      id: 'farmer-1', accountType: 'FARMER', isSuspended: false, isAdmin: false, kycStatus: 'VERIFIED',
+    });
+    const base = { farmerId: 'farmer-1', crop: 'Maize', quantity: 10, price: 1500, unit: 'bags', location: 'Ibadan' };
+    await expect(service.create({ ...base, images: ['https://example.com/not-ours.jpg'] })).rejects.toThrow('Cloudinary');
+    await expect(service.create({ ...base, images: Array(6).fill('https://res.cloudinary.com/demo/image/upload/sample.jpg') })).rejects.toThrow('Cloudinary');
+    expect(prisma.product.create).not.toHaveBeenCalled();
+  });
+
 });
