@@ -17,6 +17,8 @@ function make(over: any = {}) {
     farmer: { findUnique: jest.fn().mockResolvedValue({ name: 'Renter' }), findMany: jest.fn().mockResolvedValue([]) },
     ...over,
   };
+  prisma.$queryRaw = jest.fn().mockResolvedValue([{ id: 'e1' }]);
+  prisma.$transaction = jest.fn(async (callback: any) => callback(prisma));
   const notifications: any = { create: jest.fn().mockResolvedValue({}) };
   return { svc: new BookingsService(prisma, notifications), prisma, notifications };
 }
@@ -29,9 +31,9 @@ describe('date helpers', () => {
   });
   it('works out the last day of a booking', () => {
     const s = parseDay('2027-03-01');
-    expect(bookingEnd(s, 'day', 3).toISOString().slice(0, 10)).toBe('2027-03-03');
-    expect(bookingEnd(s, 'week', 1).toISOString().slice(0, 10)).toBe('2027-03-07');
-    expect(bookingEnd(s, 'hour', 5).toISOString().slice(0, 10)).toBe('2027-03-01');
+    expect(bookingEnd(s, 'day', 3).toISOString()).toBe('2027-03-03T23:59:59.999Z');
+    expect(bookingEnd(s, 'week', 1).toISOString()).toBe('2027-03-07T23:59:59.999Z');
+    expect(bookingEnd(s, 'hour', 5).toISOString()).toBe('2027-03-01T23:59:59.999Z');
   });
 });
 
@@ -60,6 +62,8 @@ describe('BookingsService', () => {
     await expect(svc.approve('stranger', 'b1')).rejects.toBeInstanceOf(ForbiddenException);
     prisma.equipmentBooking.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'c1', renterId: 'r2' }]);
     await svc.approve('o1', 'b1');
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(notifications.create).toHaveBeenCalledWith('r1', expect.any(String), 'BOOKING_APPROVED');
     expect(notifications.create).toHaveBeenCalledWith('r2', expect.any(String), 'BOOKING_DECLINED');
   });
