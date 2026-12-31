@@ -48,12 +48,16 @@ export class DeliveryReminderService implements OnModuleInit, OnModuleDestroy {
         if (d.shippedAt) {
           const waited = now - d.shippedAt.getTime();
           if (waited >= autoConfirmDays() * 24 * HOUR) {
-            const claimed = await this.prisma.transaction.updateMany({
-              where: { id: d.id, status: 'LOCKED', paymentStatus: 'PAID', disputeStatus: 'NONE' },
-              data: { status: 'COMPLETED', settlementStatus: 'PAYOUT_PENDING' },
+            // The deal and the product change together or not at all.
+            const claimed = await this.prisma.$transaction(async (tx) => {
+              const done = await tx.transaction.updateMany({
+                where: { id: d.id, status: 'LOCKED', paymentStatus: 'PAID', disputeStatus: 'NONE' },
+                data: { status: 'COMPLETED', settlementStatus: 'PAYOUT_PENDING' },
+              });
+              if (done.count === 1) await tx.product.updateMany({ where: { id: d.productId }, data: { status: 'SOLD' } });
+              return done;
             });
             if (claimed.count === 1) {
-              await this.prisma.product.updateMany({ where: { id: d.productId }, data: { status: 'SOLD' } });
               await Promise.allSettled([
                 this.notifications.create(d.buyerId, `Delivery of ${crop} was confirmed automatically because you did not respond.`, 'DELIVERY_AUTO_CONFIRMED'),
                 this.notifications.create(d.farmerId, `Delivery of ${crop} was confirmed automatically. Your payout is being prepared.`, 'DELIVERY_AUTO_CONFIRMED'),

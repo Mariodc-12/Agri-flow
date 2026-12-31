@@ -40,6 +40,7 @@ describe('DeliveryReminderService', () => {
       transaction: { findMany: jest.fn().mockResolvedValue([deal]), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       product: { updateMany: jest.fn() },
     };
+    prisma.$transaction = jest.fn((fn: any) => fn(prisma));
     const notifications: any = { create: jest.fn().mockResolvedValue({}) };
     const sms: any = { sendSms: jest.fn().mockResolvedValue(undefined) };
     return { svc: new DeliveryReminderService(prisma, sms, notifications), prisma, notifications };
