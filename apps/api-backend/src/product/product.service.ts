@@ -69,7 +69,7 @@ export class ProductService {
     if (!crop || crop.length > 80) throw new BadRequestException('Crop name is required and must be 80 characters or fewer.');
     if (!location || location.length > 120) throw new BadRequestException('Location is required and must be 120 characters or fewer.');
     if (!PRODUCT_UNITS.has(unit)) throw new BadRequestException('Choose a supported listing unit.');
-    if (!Number.isFinite(price) || price <= 0 || price > 1_000_000_000_000) throw new BadRequestException('Enter a valid price greater than zero.');
+    if (!Number.isFinite(price) || price <= 0 || price >= 1_000_000_000_000) throw new BadRequestException('Enter a valid price greater than zero.');
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000) throw new BadRequestException('Enter a valid quantity greater than zero.');
     if (!Array.isArray(images) || images.length > 5 || images.some((image: unknown) => {
       if (typeof image !== 'string' || image.length > 2048) return true;
