@@ -36,7 +36,7 @@ describe('self-service account deletion', () => {
     const tx: any = {
       notification: { deleteMany: jest.fn() }, passwordResetToken: { deleteMany: jest.fn() }, phoneVerification: { deleteMany: jest.fn() },
       priceAlert: { deleteMany: jest.fn() }, buyRequest: { updateMany: jest.fn() }, product: { updateMany: jest.fn() }, equipment: { updateMany: jest.fn() },
-      farmer: { update: jest.fn() }, adminAuditLog: { create: jest.fn() },
+      farmer: { update: jest.fn() }, buyer: { updateMany: jest.fn() }, adminAuditLog: { create: jest.fn() },
     };
     const prisma: any = {
       farmer: { findUnique: jest.fn().mockResolvedValue({ id: 'u1', phone: '0801', passwordHash: hash, isAdmin: false, avatarUrl: null, ...over.me }) },
@@ -66,5 +66,6 @@ describe('self-service account deletion', () => {
     const data = tx.farmer.update.mock.calls[0][0].data;
     expect(data).toMatchObject({ name: 'Deleted user', phone: 'deleted-u1', passwordHash: null, kycNin: null, bankAccountNumber: null, isSuspended: true, tokenVersion: { increment: 1 } });
     expect(tx.product.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'REMOVED', images: [] } }));
+    expect(tx.buyer.updateMany).toHaveBeenCalledWith({ where: { id: 'u1' }, data: { name: 'Deleted user', phone: 'deleted-u1' } });
   });
 });

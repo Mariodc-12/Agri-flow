@@ -374,6 +374,8 @@ export class FarmerService {
       await tx.buyRequest.updateMany({ where: { buyerId: userId, status: 'OPEN' }, data: { status: 'CLOSED' } });
       await tx.product.updateMany({ where: { farmerId: userId }, data: { status: 'REMOVED', images: [] } });
       await tx.equipment.updateMany({ where: { ownerId: userId }, data: { availability: 'UNAVAILABLE', images: [] } });
+      // The Buyer row is a copy of name + phone that deal screens show to the other party.
+      await tx.buyer.updateMany({ where: { id: userId }, data: { name: 'Deleted user', phone: 'deleted-' + userId } });
       await tx.farmer.update({
         where: { id: userId },
         data: {
