@@ -32,4 +32,36 @@ describe('AuthService', () => {
     const svc = new AuthService({ farmer: { findFirst: jest.fn().mockResolvedValue(user) } } as any, phone);
     await expect(svc.loginAdmin({ identifier: 'a@b.co', password: 'correct-horse' })).rejects.toBeInstanceOf(UnauthorizedException);
   });
+  it('does not allow a passwordless legacy account to be claimed without verified phone ownership', async () => {
+    const farmer = {
+      findUnique: jest.fn().mockResolvedValue({ id: 'legacy-1', phone: '+2348012345678', passwordHash: null, isAdmin: false }),
+      updateMany: jest.fn(),
+      create: jest.fn(),
+    };
+    const svc = new AuthService({ farmer } as any, { consumeIfRequired: jest.fn().mockResolvedValue(false) } as any);
+    await expect(svc.register({
+      name: 'Legacy User', location: 'Ibadan', phone: '+2348012345678',
+      email: 'legacy@example.com', username: 'legacy_user', password: 'secure-pass-123',
+    })).rejects.toThrow('Verify this phone number');
+    expect(farmer.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('claims a legacy account only with a consumed SMS verification code', async () => {
+    const legacy = { id: 'legacy-1', phone: '+2348012345678', passwordHash: null, isAdmin: false };
+    const upgraded = { ...legacy, name: 'Legacy User', passwordHash: 'hash', tokenVersion: 0 };
+    const farmer = {
+      findUnique: jest.fn().mockResolvedValueOnce(legacy).mockResolvedValueOnce(upgraded),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    };
+    const svc = new AuthService({ farmer } as any, { consumeIfRequired: jest.fn().mockResolvedValue(true) } as any);
+    const result = await svc.register({
+      name: 'Legacy User', location: 'Ibadan', phone: '+2348012345678',
+      email: 'legacy@example.com', username: 'legacy_user', password: 'secure-pass-123', phoneCode: '123456',
+    });
+    expect(result.user.id).toBe('legacy-1');
+    expect(farmer.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'legacy-1', passwordHash: null, isAdmin: false },
+    }));
+  });
+
 });
