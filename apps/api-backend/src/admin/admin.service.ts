@@ -198,13 +198,25 @@ export class AdminService {
       throw new BadRequestException('This account has deal history, so it cannot be deleted. Suspend it instead.');
     }
     const [products, machines] = await Promise.all([
-      this.prisma.product.findMany({ where: { farmerId: userId }, select: { images: true } }),
-      this.prisma.equipment.findMany({ where: { ownerId: userId }, select: { images: true } }),
+      this.prisma.product.findMany({ where: { farmerId: userId }, select: { id: true, images: true } }),
+      this.prisma.equipment.findMany({ where: { ownerId: userId }, select: { id: true, images: true } }),
     ]);
+    // Bookings can hold money, payouts or refunds, so they are kept just like deals.
+    const bookings = await this.prisma.equipmentBooking.count({
+      where: { OR: [{ renterId: userId }, { ownerId: userId }, { equipmentId: { in: machines.map((m) => m.id) } }] },
+    });
+    if (bookings > 0) {
+      throw new BadRequestException('This account has rental history, so it cannot be deleted. Suspend it instead.');
+    }
     const photos = [target.avatarUrl, ...products.flatMap((x) => x.images), ...machines.flatMap((x) => x.images)];
     await this.prisma.$transaction(async (tx) => {
       await tx.notification.deleteMany({ where: { farmerId: userId } });
       await tx.passwordResetToken.deleteMany({ where: { farmerId: userId } });
+      await tx.priceAlert.deleteMany({ where: { userId } });
+      await tx.buyRequestReply.deleteMany({ where: { farmerId: userId } });
+      await tx.buyRequestReply.updateMany({ where: { productId: { in: products.map((p) => p.id) } }, data: { productId: null } });
+      await tx.buyRequest.deleteMany({ where: { buyerId: userId } });
+      await tx.supportTicket.updateMany({ where: { userId }, data: { userId: null } });
       await tx.product.deleteMany({ where: { farmerId: userId } });
       await tx.equipment.deleteMany({ where: { ownerId: userId } });
       await tx.buyer.deleteMany({ where: { id: userId } });

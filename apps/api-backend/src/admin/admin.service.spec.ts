@@ -73,6 +73,10 @@ describe('AdminService account edit and delete', () => {
     buyer: { updateMany: jest.fn(), deleteMany: jest.fn() },
     notification: { deleteMany: jest.fn() },
     passwordResetToken: { deleteMany: jest.fn() },
+    priceAlert: { deleteMany: jest.fn() },
+    buyRequest: { deleteMany: jest.fn() },
+    buyRequestReply: { deleteMany: jest.fn(), updateMany: jest.fn() },
+    supportTicket: { updateMany: jest.fn() },
     product: { deleteMany: jest.fn() },
     equipment: { deleteMany: jest.fn() },
     phoneVerification: { deleteMany: jest.fn() },
@@ -80,6 +84,7 @@ describe('AdminService account edit and delete', () => {
   };
   const prisma: any = {
     farmer: { findUnique: jest.fn() },
+    equipmentBooking: { count: jest.fn().mockResolvedValue(0) },
     transaction: { count: jest.fn() },
     product: { findMany: jest.fn().mockResolvedValue([]) },
     equipment: { findMany: jest.fn().mockResolvedValue([]) },
@@ -94,6 +99,14 @@ describe('AdminService account edit and delete', () => {
     asAdmin({ id: 'u1', isAdmin: false, phone: '1' });
     prisma.transaction.count.mockResolvedValue(2);
     await expect(service.deleteUser('a1', 'u1')).rejects.toThrow('deal history');
+    expect(tx.farmer.delete).not.toHaveBeenCalled();
+  });
+
+  it('refuses to delete an account that has rental bookings', async () => {
+    asAdmin({ id: 'u1', isAdmin: false, phone: '1' });
+    prisma.transaction.count.mockResolvedValue(0);
+    prisma.equipmentBooking.count.mockResolvedValueOnce(1);
+    await expect(service.deleteUser('a1', 'u1')).rejects.toThrow('rental history');
     expect(tx.farmer.delete).not.toHaveBeenCalled();
   });
 

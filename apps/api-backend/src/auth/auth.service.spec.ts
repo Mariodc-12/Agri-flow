@@ -33,3 +33,24 @@ describe('AuthService', () => {
     await expect(svc.loginAdmin({ identifier: 'a@b.co', password: 'correct-horse' })).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });
+
+describe('claiming an account that has no password', () => {
+  const body = { name: 'New Owner', location: 'Ibadan', phone: '08030000000', email: 'n@b.co', username: 'newowner', password: 'long-enough-1' };
+  const legacy = { id: 'old1', passwordHash: null, isAdmin: false, tokenVersion: 0 };
+  const mk = (codeChecked: boolean) => {
+    const prisma: any = { farmer: { findUnique: jest.fn().mockResolvedValue(legacy), update: jest.fn().mockResolvedValue(legacy) } };
+    return { prisma, svc: new AuthService(prisma, { consumeIfRequired: jest.fn().mockResolvedValue(codeChecked) } as any) };
+  };
+
+  it('is refused when the phone number was not proven by SMS code', async () => {
+    const { svc, prisma } = mk(false);
+    await expect(svc.register(body)).rejects.toThrow('Contact AgriFlow support');
+    expect(prisma.farmer.update).not.toHaveBeenCalled();
+  });
+
+  it('is allowed after a correct SMS code', async () => {
+    const { svc, prisma } = mk(true);
+    await svc.register(body);
+    expect(prisma.farmer.update).toHaveBeenCalled();
+  });
+});

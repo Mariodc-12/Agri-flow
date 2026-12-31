@@ -59,17 +59,20 @@ export class AuthService {
     const phoneVerified = await this.phoneVerification.consumeIfRequired(phone, body?.phoneCode);
     const passwordHash = await bcrypt.hash(password, 10);
 
-    // One-time upgrade for accounts created before passwords existed:
-    // a non-admin account with this phone and no password can claim it.
+    // Upgrade for accounts created before passwords existed. Knowing a phone number is not proof of
+    // owning it, so this is only allowed after an SMS code; otherwise support has to recover the account.
     const legacy = await this.prisma.farmer.findUnique({ where: { phone } });
     try {
       if (legacy) {
         if (legacy.passwordHash || legacy.isAdmin) {
           throw new ConflictException('This phone number is already registered. Please log in.');
         }
+        if (!phoneVerified) {
+          throw new ConflictException('This phone number already has an account. Contact AgriFlow support to recover it.');
+        }
         const claimed = await this.prisma.farmer.update({
           where: { id: legacy.id },
-          data: { name, location, email, username, passwordHash, accountType, ...(phoneVerified ? { phoneVerifiedAt: new Date() } : {}) },
+          data: { name, location, email, username, passwordHash, accountType, phoneVerifiedAt: new Date() },
         });
         return { token: signToken(claimed.id, claimed.tokenVersion), user: toPublicFarmer(claimed) };
       }

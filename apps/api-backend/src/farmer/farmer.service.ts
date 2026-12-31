@@ -385,8 +385,10 @@ export class FarmerService {
           tokenVersion: { increment: 1 },
         },
       });
+      // The buyer record is a copy of the name and phone that other people's deal screens read.
+      await tx.buyer.updateMany({ where: { id: userId }, data: { name: 'Deleted user', phone: 'deleted-' + userId } });
       await tx.adminAuditLog.create({
-        data: { adminId: userId, action: 'ACCOUNT_SELF_DELETED', entity: 'Farmer', entityId: userId, metadata: {} },
+        data: { adminId: 'SELF', action: 'ACCOUNT_SELF_DELETED', entity: 'Farmer', entityId: userId, metadata: {} },
       });
     });
     void deleteImages(photos);
