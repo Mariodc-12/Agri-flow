@@ -226,6 +226,7 @@ const styles = StyleSheet.create({
   },
   registerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     alignItems: 'center',
     marginTop: 20,
