@@ -40,7 +40,12 @@ jobs:
             psql -h localhost -U postgres -d ci -v ON_ERROR_STOP=1 -q -f "$dir/migration.sql"
           done
       - name: Schema matches the migrations
-        run: npx prisma migrate diff --config prisma.config.ts --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        # Prisma cannot describe partial unique indexes, so only those four may show as extra.
+        run: |
+          npx prisma migrate diff --config prisma.config.ts --from-config-datasource --to-schema prisma/schema.prisma --script > /tmp/drift.sql
+          if grep -vE '^(--|[[:space:]]*$)|^DROP INDEX "(Transaction_one_open_per_product|Transaction_one_pending_offer|EquipmentBooking_one_pending_request|Farmer_one_account_per_id)";' /tmp/drift.sql; then
+            echo "schema.prisma and the migrations differ"; exit 1
+          fi
         working-directory: packages/database
         env:
           DATABASE_URL: postgresql://postgres:ci@localhost:5432/ci
