@@ -23,6 +23,8 @@ export function coarsePin(lat: unknown, lng: unknown): { lat?: number; lng?: num
 
 /** Listing pages: default and hard cap keep one request from loading the whole table. */
 const MAX_PAGE = 300;
+const roundMoney = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
+const PRODUCT_UNITS = new Set(['kg', 'g', 'tonne', 'tonnes', 'bag', 'bags', 'crate', 'crates', 'piece', 'pieces', 'litre', 'litres']);
 function pageSize(v: unknown) {
   const n = Math.floor(Number(v));
   return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_PAGE) : MAX_PAGE;
@@ -57,15 +59,30 @@ export class ProductService {
 
   async create(data: any) {
     await this.assertVerified(data.farmerId);
+    const crop = typeof data.crop === 'string' ? data.crop.trim() : '';
+    const location = typeof data.location === 'string' ? data.location.trim() : '';
+    const unit = typeof data.unit === 'string' ? data.unit.trim().toLowerCase() : '';
+    const price = Number(data.price);
+    const quantity = Number(data.quantity);
+    const images = data.images === undefined ? [] : data.images;
+
+    if (!crop || crop.length > 80) throw new BadRequestException('Crop name is required and must be 80 characters or fewer.');
+    if (!location || location.length > 120) throw new BadRequestException('Location is required and must be 120 characters or fewer.');
+    if (!PRODUCT_UNITS.has(unit)) throw new BadRequestException('Choose a supported listing unit.');
+    if (!Number.isFinite(price) || price <= 0 || price > 1_000_000_000_000) throw new BadRequestException('Enter a valid price greater than zero.');
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1_000_000_000) throw new BadRequestException('Enter a valid quantity greater than zero.');
+    if (!Array.isArray(images) || images.length > 5 || images.some((image: unknown) => {
+      if (typeof image !== 'string' || image.length > 2048) return true;
+      try {
+        const url = new URL(image);
+        const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+        return url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com' || !cloudName || url.pathname.split('/')[1] !== cloudName;
+      } catch { return true; }
+    })) throw new BadRequestException('Add up to five valid AgriFlow Cloudinary images.');
     return this.prisma.product.create({
       data: {
-        crop: data.crop,
-        quantity: data.quantity,
-        price: data.price,
-        unit: data.unit,
-        location: data.location,
-        farmerId: data.farmerId,
-        images: Array.isArray(data.images) ? data.images : [],
+        crop, quantity, price: roundMoney(price), unit, location,
+        farmerId: data.farmerId, images,
         ...coarsePin(data.lat, data.lng),
       },
     });
@@ -193,10 +210,13 @@ export class ProductService {
       throw new BadRequestException('Only available listings can be marked as sold.');
     }
 
-    return this.prisma.product.update({
-      where: { id: productId },
-      data: { status: 'SOLD' },
+    const changed = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.product.updateMany({ where: { id: productId, farmerId, status: 'AVAILABLE' }, data: { status: 'SOLD' } });
+      if (claimed.count !== 1) throw new BadRequestException('This listing is no longer available.');
+      await tx.transaction.updateMany({ where: { productId, status: 'PENDING' }, data: { status: 'REJECTED' } });
+      return tx.product.findUnique({ where: { id: productId } });
     });
+    return changed;
   }
 
   // Farmer removes a listing. True delete if it has no transaction
@@ -212,18 +232,18 @@ export class ProductService {
       throw new BadRequestException('Only available listings can be removed. This one is already locked, sold, or removed.');
     }
 
-    const transactionCount = await this.prisma.transaction.count({ where: { productId } });
-
-    if (transactionCount === 0) {
-      await this.prisma.product.delete({ where: { id: productId } });
-      return { deleted: true, removed: false, productId };
-    }
-
-    const updated = await this.prisma.product.update({
-      where: { id: productId },
-      data: { status: 'REMOVED' },
+    return this.prisma.$transaction(async (tx) => {
+      const transactionCount = await tx.transaction.count({ where: { productId } });
+      const claimed = await tx.product.updateMany({ where: { id: productId, farmerId, status: 'AVAILABLE' }, data: { status: 'REMOVED' } });
+      if (claimed.count !== 1) throw new BadRequestException('This listing is no longer available.');
+      await tx.transaction.updateMany({ where: { productId, status: 'PENDING' }, data: { status: 'REJECTED' } });
+      if (transactionCount === 0) {
+        await tx.product.delete({ where: { id: productId } });
+        return { deleted: true, removed: false, productId };
+      }
+      const updated = await tx.product.findUnique({ where: { id: productId } });
+      return { deleted: false, removed: true, product: updated };
     });
-    return { deleted: false, removed: true, product: updated };
   }
 
   // --- OFFER / ESCROW / DEALS LOGIC ---
@@ -282,7 +302,7 @@ export class ProductService {
     }
 
     const amount = this.validOfferAmount(proposedAmount, product.price);
-    const serviceFee = amount * 0.03; // AgriFlow 3% revenue
+    const serviceFee = roundMoney(amount * 0.03); // AgriFlow 3% revenue
 
     const offer = await this.prisma.transaction.create({
       data: {
@@ -335,7 +355,7 @@ export class ProductService {
     const me = userId === offer.farmerId ? 'FARMER' : 'BUYER';
     const claimed = await this.prisma.transaction.updateMany({
       where: { id: transactionId, status: 'PENDING', offerBy: offer.offerBy },
-      data: { totalAmount: price, serviceFee: price * 0.03, offerBy: me },
+      data: { totalAmount: price, serviceFee: roundMoney(price * 0.03), offerBy: me },
     });
     if (claimed.count !== 1) throw new BadRequestException('This offer just changed. Refresh and try again.');
     const otherId = me === 'FARMER' ? offer.buyerId : offer.farmerId;
@@ -378,83 +398,63 @@ export class ProductService {
   // 2. Farmer accepts an offer: reserves the product pending payment,
   //    and auto-rejects any other pending offers on the same product.
   async acceptOffer(transactionId: string, userId: string) {
-    return await this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const offer = await tx.transaction.findUnique({
         where: { id: transactionId },
         include: { product: true, buyer: true },
       });
-
       if (!offer) throw new NotFoundException('Offer not found');
-      if (offer.farmerId !== userId && offer.buyerId !== userId) {
-        throw new ForbiddenException('You are not authorized to act on this offer.');
-      }
-      if (offer.status !== 'PENDING') {
-        throw new BadRequestException('This offer is no longer pending.');
-      }
-      if (this.responderId(offer) !== userId) {
-        throw new BadRequestException('Wait for the other person to respond to your price.');
-      }
-      if (offer.product.status !== 'AVAILABLE') {
-        throw new BadRequestException('This product has already been committed to another buyer.');
-      }
+      if (offer.farmerId !== userId && offer.buyerId !== userId) throw new ForbiddenException('You are not authorized to act on this offer.');
+      if (offer.status !== 'PENDING') throw new BadRequestException('This offer is no longer pending.');
+      if (this.responderId(offer) !== userId) throw new BadRequestException('Wait for the other person to respond to your price.');
 
-      const acceptedOffer = await tx.transaction.update({
-        where: { id: transactionId },
-        data: { status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', paymentDueAt: new Date(Date.now() + paymentWindowMs()) },
-      });
-
-      await tx.product.update({
-        where: { id: offer.productId },
+      // The conditional product claim is the serialization point: only one
+      // concurrent accept/mark-sold operation can move AVAILABLE away.
+      const productClaim = await tx.product.updateMany({
+        where: { id: offer.productId, status: 'AVAILABLE' },
         data: { status: 'RESERVED_AWAITING_PAYMENT' },
       });
+      if (productClaim.count !== 1) throw new BadRequestException('This product has already been committed to another buyer.');
 
-      // Auto-reject any other pending offers on this product
+      const accepted = await tx.transaction.updateMany({
+        where: { id: transactionId, status: 'PENDING' },
+        data: { status: 'AWAITING_PAYMENT', paymentStatus: 'UNPAID', paymentDueAt: new Date(Date.now() + paymentWindowMs()) },
+      });
+      if (accepted.count !== 1) throw new BadRequestException('This offer just changed. Refresh and try again.');
+
       const otherOffers = await tx.transaction.findMany({
-        where: {
-          productId: offer.productId,
-          status: 'PENDING',
-          id: { not: transactionId },
-        },
+        where: { productId: offer.productId, status: 'PENDING', id: { not: transactionId } },
         include: { buyer: true },
       });
-
+      const rejected = [];
       for (const other of otherOffers) {
-        await tx.transaction.update({
-          where: { id: other.id },
-          data: { status: 'REJECTED' },
+        const changed = await tx.transaction.updateMany({
+          where: { id: other.id, status: 'PENDING' }, data: { status: 'REJECTED' },
         });
-        await this.sms.sendSms(
-          other.buyer.phone,
-          `AgriFlow: Your offer on this listing was not accepted — it has been secured by another buyer.`,
-        );
-        await this.notifications.create(
-          other.buyerId,
-          `Your offer on ${offer.product.crop} was not accepted — secured by another buyer.`,
-          'OFFER_REJECTED',
-        );
+        if (changed.count === 1) rejected.push(other);
       }
-
-      const hours = Math.round(paymentWindowMs() / 3600000);
-      if (userId === offer.farmerId) {
-        await this.sms.sendSms(
-          offer.buyer.phone,
-          `AgriFlow: Your offer of ₦${offer.totalAmount.toLocaleString()} was accepted. Open the app to pay securely within ${hours}h. Never send money outside the app.`,
-        );
-        await this.notifications.create(
-          offer.buyerId,
-          `Your offer of ₦${offer.totalAmount.toLocaleString()} on ${offer.product.crop} was accepted. Pay within ${hours}h to secure it. Never send money outside the app.`,
-          'OFFER_ACCEPTED',
-        );
-      } else {
-        await this.notifications.create(
-          offer.farmerId,
-          `The buyer accepted your price of ₦${offer.totalAmount.toLocaleString()} for ${offer.product.crop}. They have ${hours}h to pay; you will be notified when it is secured.`,
-          'OFFER_ACCEPTED',
-        );
-      }
-
-      return acceptedOffer;
+      const acceptedOffer = await tx.transaction.findUnique({ where: { id: transactionId } });
+      return { acceptedOffer, offer, rejected };
     });
+
+    // External side effects happen only after the state transition commits.
+    const { offer, rejected } = result;
+    for (const other of rejected) {
+      await Promise.allSettled([
+        this.sms.sendSms(other.buyer.phone, 'AgriFlow: Your offer on this listing was not accepted — it has been secured by another buyer.'),
+        this.notifications.create(other.buyerId, `Your offer on ${offer.product.crop} was not accepted — secured by another buyer.`, 'OFFER_REJECTED'),
+      ]);
+    }
+    const hours = Math.round(paymentWindowMs() / 3600000);
+    if (userId === offer.farmerId) {
+      await Promise.allSettled([
+        this.sms.sendSms(offer.buyer.phone, `AgriFlow: Your offer of ₦${offer.totalAmount.toLocaleString()} was accepted. Open the app to pay securely within ${hours}h. Never send money outside the app.`),
+        this.notifications.create(offer.buyerId, `Your offer of ₦${offer.totalAmount.toLocaleString()} on ${offer.product.crop} was accepted. Pay within ${hours}h to secure it. Never send money outside the app.`, 'OFFER_ACCEPTED'),
+      ]);
+    } else {
+      await this.notifications.create(offer.farmerId, `The buyer accepted your price of ₦${offer.totalAmount.toLocaleString()} for ${offer.product.crop}. They have ${hours}h to pay; you will be notified when it is secured.`, 'OFFER_ACCEPTED').catch(() => undefined);
+    }
+    return result.acceptedOffer;
   }
 
   // 3. Farmer rejects a single offer. Product remains AVAILABLE for
@@ -597,24 +597,19 @@ export class ProductService {
       throw new BadRequestException('Only paid, locked deals can be completed.');
     }
 
-    // Guarded so a dispute opened a moment ago, or a double tap, cannot slip through.
-    const claimed = await this.prisma.transaction.updateMany({
-      where: { id: transactionId, status: 'LOCKED', paymentStatus: 'PAID', disputeStatus: 'NONE' },
-      data: { status: 'COMPLETED', settlementStatus: 'PAYOUT_PENDING' },
-    });
-    if (claimed.count !== 1) {
-      throw new BadRequestException('This deal can no longer be completed.');
-    }
-    const updated = await this.prisma.transaction.findUnique({
-      where: { id: transactionId },
-      include: { farmer: true, product: true },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.transaction.updateMany({
+        where: { id: transactionId, status: 'LOCKED', paymentStatus: 'PAID', disputeStatus: 'NONE' },
+        data: { status: 'COMPLETED', settlementStatus: 'PAYOUT_PENDING' },
+      });
+      if (claimed.count !== 1) throw new BadRequestException('This deal can no longer be completed.');
+      await tx.product.updateMany({
+        where: { id: transaction.productId, status: { in: ['PENDING_DELIVERY', 'RESERVED_AWAITING_PAYMENT'] } },
+        data: { status: 'SOLD' },
+      });
+      return tx.transaction.findUnique({ where: { id: transactionId }, include: { farmer: true, product: true } });
     });
     if (!updated) throw new NotFoundException('Transaction not found');
-
-    await this.prisma.product.update({
-      where: { id: transaction.productId },
-      data: { status: 'SOLD' },
-    });
 
     const payout = Math.round(updated.totalAmount - updated.serviceFee).toLocaleString('en-NG');
     await this.sms.sendSms(
