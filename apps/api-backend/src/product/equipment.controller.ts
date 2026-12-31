@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ProductService } from './product.service';
 import { CurrentUser } from '../auth/current-user.decorator';
 
@@ -7,8 +7,8 @@ export class EquipmentController {
   constructor(private readonly productService: ProductService) {}
 
   @Get()
-  async findAvailable() {
-    return this.productService.findAllEquipment();
+  async findAvailable(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.productService.findAllEquipment(limit, offset);
   }
 
   @Post()

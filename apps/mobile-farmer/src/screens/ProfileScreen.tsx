@@ -1,3 +1,4 @@
+import DeleteAccount from '../components/DeleteAccount';
 import React, { useEffect, useState } from 'react';
 import { LanguagePicker, useT } from '../i18n';
 import Avatar from '../components/Avatar';
@@ -315,6 +316,8 @@ export default function ProfileScreen({ user, onLogout, onOpenEditProfile, onOpe
       <TouchableOpacity style={styles.logoutButton} onPress={onLogout} activeOpacity={0.8}>
         <Text style={styles.logoutText}>{t('Log Out')}</Text>
       </TouchableOpacity>
+
+      {!user?.isAdmin && <DeleteAccount onDeleted={onLogout} />}
 
       <Text style={styles.version}>AgriFlow v1.0.4 - Beta</Text>
     </View>

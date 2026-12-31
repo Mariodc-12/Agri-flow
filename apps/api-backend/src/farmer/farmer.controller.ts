@@ -60,6 +60,12 @@ export class FarmerController {
     return this.farmerService.setAvatar(userId, publicId);
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Delete('me')
+  deleteMe(@CurrentUser() userId: string, @Body('password') password: string) {
+    return this.farmerService.deleteOwnAccount(userId, password);
+  }
+
   @Delete('avatar')
   removeAvatar(@CurrentUser() userId: string) {
     return this.farmerService.removeAvatar(userId);

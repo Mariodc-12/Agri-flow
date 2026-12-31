@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { I18nProvider, useT } from './i18n';
+import ErrorBoundary from './components/ErrorBoundary';
 import {
   StyleSheet,
   View,
@@ -506,8 +507,10 @@ const styles = StyleSheet.create({
 
 export default function App() {
   return (
-    <I18nProvider>
-      <AppInner />
-    </I18nProvider>
+    <ErrorBoundary>
+      <I18nProvider>
+        <AppInner />
+      </I18nProvider>
+    </ErrorBoundary>
   );
 }
