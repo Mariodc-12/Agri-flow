@@ -69,7 +69,7 @@ export class BookingsService {
     const open = await this.prisma.equipmentBooking.count({ where: { equipmentId: equipment.id, renterId, status: 'REQUESTED' } });
     if (open >= 1) throw new BadRequestException('You already have a pending request for this equipment.');
 
-    const total = round2(equipment.rentalRate * units);
+    const total = round2(Number(equipment.rentalRate) * units);
     const booking = await this.prisma.equipmentBooking
       .create({ data: { equipmentId: equipment.id, renterId, ownerId: equipment.ownerId, startDate: start, endDate: end, units, totalAmount: total, note } })
       .catch((e: any) => {
@@ -155,7 +155,7 @@ export class BookingsService {
     await this.notifications.create(
       b.renterId,
       payOnline
-        ? `Your booking of ${name} from ${fmt(b.startDate)} to ${fmt(b.endDate)} was approved. Pay ${naira(b.totalAmount)} within 48 hours to confirm it (Machinery > My bookings).`
+        ? `Your booking of ${name} from ${fmt(b.startDate)} to ${fmt(b.endDate)} was approved. Pay ${naira(Number(b.totalAmount))} within 48 hours to confirm it (Machinery > My bookings).`
         : `Your booking of ${name} from ${fmt(b.startDate)} to ${fmt(b.endDate)} was approved. Contact the owner to agree pickup and payment.`,
       'BOOKING_APPROVED',
     );
@@ -195,8 +195,8 @@ export class BookingsService {
     if (paid) {
       const admins = await this.prisma.farmer.findMany({ where: { isAdmin: true }, select: { id: true } });
       await Promise.allSettled([
-        this.notifications.create(b.renterId, `Your ${name} booking was cancelled. Your payment of ${naira(b.totalAmount)} will be refunded.`, 'REFUND_QUEUED'),
-        ...admins.map((a) => this.notifications.create(a.id, `A paid rental of ${name} was cancelled. Refund ${naira(b.totalAmount)} to the renter.`, 'PAYMENT_ATTENTION')),
+        this.notifications.create(b.renterId, `Your ${name} booking was cancelled. Your payment of ${naira(Number(b.totalAmount))} will be refunded.`, 'REFUND_QUEUED'),
+        ...admins.map((a) => this.notifications.create(a.id, `A paid rental of ${name} was cancelled. Refund ${naira(Number(b.totalAmount))} to the renter.`, 'PAYMENT_ATTENTION')),
       ]);
     }
     const other = userId === b.renterId ? b.ownerId : b.renterId;

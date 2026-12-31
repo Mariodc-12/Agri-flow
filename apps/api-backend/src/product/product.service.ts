@@ -287,7 +287,7 @@ export class ProductService {
       throw new BadRequestException('You already have a pending offer on this product.');
     }
 
-    const amount = this.validOfferAmount(proposedAmount, product.price);
+    const amount = this.validOfferAmount(proposedAmount, Number(product.price));
     const serviceFee = dealFee(amount); // AgriFlow 3% revenue
 
     const offer = await this.prisma.transaction.create({
@@ -341,7 +341,7 @@ export class ProductService {
     if (offer.status !== 'PENDING') throw new BadRequestException('This offer is no longer pending.');
     if (this.responderId(offer) !== userId) throw new BadRequestException('Wait for the other person to respond to your price.');
     if (amount === undefined || amount === null || amount === '') throw new BadRequestException('Enter your price.');
-    const price = this.validOfferAmount(amount, offer.product.price);
+    const price = this.validOfferAmount(amount, Number(offer.product.price));
     const me = userId === offer.farmerId ? 'FARMER' : 'BUYER';
     const claimed = await this.prisma.transaction.updateMany({
       where: { id: transactionId, status: 'PENDING', offerBy: offer.offerBy },
@@ -627,7 +627,7 @@ export class ProductService {
     });
     if (!updated) throw new NotFoundException('Transaction not found');
 
-    const payout = Math.round(updated.totalAmount - updated.serviceFee).toLocaleString('en-NG');
+    const payout = Math.round(Number(updated.totalAmount) - Number(updated.serviceFee)).toLocaleString('en-NG');
     await Promise.allSettled([
       this.sms.sendSms(updated.farmer.phone, `AgriFlow: Delivery was confirmed. Your payout of ₦${payout} is being prepared.`),
       this.notifications.create(

@@ -64,8 +64,8 @@ export class AlertsService {
         fired++;
         const msg =
           a.direction === 'BELOW'
-            ? `${a.crop} is now listed from ${naira(min as number)}, at or under your ${naira(a.target)} alert.`
-            : `The average ${a.crop} asking price is now ${naira(avg as number)}, above your ${naira(a.target)} alert.`;
+            ? `${a.crop} is now listed from ${naira(Number(min))}, at or under your ${naira(Number(a.target))} alert.`
+            : `The average ${a.crop} asking price is now ${naira(Number(avg))}, above your ${naira(Number(a.target))} alert.`;
         await this.notifications.create(a.userId, msg, 'PRICE_ALERT').catch(() => undefined);
       }
       return fired;

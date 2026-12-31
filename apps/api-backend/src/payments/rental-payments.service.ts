@@ -53,8 +53,8 @@ export class RentalPaymentsService {
     const e = await this.prisma.equipment.findUnique({ where: { id: equipmentId }, select: { name: true } });
     return e?.name ?? 'equipment';
   }
-  private payoutAmount(b: { totalAmount: number; serviceFee: number }) {
-    return Math.round((b.totalAmount - b.serviceFee) * 100) / 100;
+  private payoutAmount(b: { totalAmount: unknown; serviceFee: unknown }) {
+    return Math.round((Number(b.totalAmount) - Number(b.serviceFee)) * 100) / 100;
   }
   private returnUrl(): string {
     const base = process.env.PAYMENT_RETURN_URL || (process.env.CORS_ORIGINS ?? '').split(',')[0]?.trim();
@@ -84,7 +84,7 @@ export class RentalPaymentsService {
     if (!renter) throw new NotFoundException('Account not found.');
     const reference = newReference();
     await this.prisma.payment.create({ data: { transactionId: bookingId, kind: 'BOOKING', method: p, reference, amount: b.totalAmount, status: 'INITIATED' } });
-    const input = { reference, amountNaira: b.totalAmount, email: renter.email || `${renter.id}@customers.agriflow.app`, name: renter.name, phone: renter.phone, returnUrl: this.returnUrl() };
+    const input = { reference, amountNaira: Number(b.totalAmount), email: renter.email || `${renter.id}@customers.agriflow.app`, name: renter.name, phone: renter.phone, returnUrl: this.returnUrl() };
     try {
       const url = p === 'PAYSTACK' ? await paystackInitialize(input) : await flutterwaveInitialize(input);
       return { url, reference };
@@ -121,7 +121,7 @@ export class RentalPaymentsService {
       if (moved.count !== 1) throw new BadRequestException('This booking is not waiting for payment.');
       await tx.payment.create({ data: { transactionId: bookingId, kind: 'BOOKING', method: 'BANK_TRANSFER', reference, amount: b.totalAmount, status: 'PENDING_REVIEW', senderName: name, receiptUrl } });
     });
-    await this.notifyAdmins(`Bank transfer ${reference} of ${naira(b.totalAmount)} for a machinery rental is waiting for confirmation.`, 'BANK_TRANSFER_PENDING');
+    await this.notifyAdmins(`Bank transfer ${reference} of ${naira(Number(b.totalAmount))} for a machinery rental is waiting for confirmation.`, 'BANK_TRANSFER_PENDING');
     return { reference, amount: b.totalAmount, bank };
   }
 
@@ -153,7 +153,7 @@ export class RentalPaymentsService {
       return 'NEEDS_REFUND';
     }
     await Promise.allSettled([
-      this.notifications.create(b.ownerId, `The renter has paid ${naira(b.totalAmount)} for ${name}. AgriFlow holds it and pays you after the rental.`, 'PAYMENT_SECURED'),
+      this.notifications.create(b.ownerId, `The renter has paid ${naira(Number(b.totalAmount))} for ${name}. AgriFlow holds it and pays you after the rental.`, 'PAYMENT_SECURED'),
       this.notifications.create(b.renterId, `Your payment for ${name} is confirmed and held safely. It is released to the owner after the rental.`, 'PAYMENT_CONFIRMED'),
     ]);
     return 'SUCCESS';
@@ -296,7 +296,7 @@ export class RentalPaymentsService {
     const name = await this.nameOf(b.equipmentId);
     await this.notifications.create(
       payout ? b.ownerId : b.renterId,
-      payout ? `${naira(this.payoutAmount(b))} for the ${name} rental has been sent to your bank account.` : `Your refund of ${naira(b.totalAmount)} for ${name} has been sent.`,
+      payout ? `${naira(this.payoutAmount(b))} for the ${name} rental has been sent to your bank account.` : `Your refund of ${naira(Number(b.totalAmount))} for ${name} has been sent.`,
       payout ? 'PAYOUT_SENT' : 'REFUND_SENT',
     );
     return { status: payout ? 'PAID_OUT' : 'REFUNDED' };
@@ -401,7 +401,7 @@ export class RentalPaymentsService {
     const claimed = await this.prisma.equipmentBooking.updateMany({ where: { id: bookingId, settlementStatus: 'REFUND_PENDING' }, data: { settlementStatus: 'REFUND_PROCESSING' } });
     if (claimed.count !== 1) throw new BadRequestException('This refund is already being sent.');
     try {
-      await refundCard(payment.method, { reference: payment.reference, providerRef: payment.providerRef, amountNaira: payment.amount });
+      await refundCard(payment.method, { reference: payment.reference, providerRef: payment.providerRef, amountNaira: Number(payment.amount) });
     } catch (e: any) {
       await this.prisma.equipmentBooking.updateMany({ where: { id: bookingId, settlementStatus: 'REFUND_PROCESSING' }, data: { settlementStatus: 'REFUND_PENDING' } });
       throw new BadRequestException(e?.message || 'The provider did not accept the refund.');
@@ -409,7 +409,7 @@ export class RentalPaymentsService {
     await this.prisma.equipmentBooking.updateMany({ where: { id: bookingId, settlementStatus: 'REFUND_PROCESSING' }, data: { settlementStatus: 'REFUNDED', settlementReference: `${payment.method} refund of ${payment.reference}`, settledAt: new Date() } });
     await this.audit(adminId, 'REFUND_SENT', bookingId, { automatic: true });
     const name = await this.nameOf(b.equipmentId);
-    await this.notifications.create(b.renterId, `Your refund of ${naira(payment.amount)} for ${name} was sent to your card. It can take a few days to show.`, 'REFUND_SENT');
+    await this.notifications.create(b.renterId, `Your refund of ${naira(Number(payment.amount))} for ${name} was sent to your card. It can take a few days to show.`, 'REFUND_SENT');
     return { status: 'REFUNDED' };
   }
 

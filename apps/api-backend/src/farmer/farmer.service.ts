@@ -81,8 +81,8 @@ export class FarmerService {
 
   /** Numbers for the seller/buyer dashboard. Identity comes from the JWT. */
   async dashboard(userId: string) {
-    const net = (a: { _sum: { totalAmount: number | null; serviceFee: number | null } }) =>
-      Math.round((a._sum.totalAmount ?? 0) - (a._sum.serviceFee ?? 0));
+    const net = (a: { _sum: { totalAmount?: unknown; serviceFee?: unknown } }) =>
+      Math.round(Number(a._sum.totalAmount ?? 0) - Number(a._sum.serviceFee ?? 0));
     const sold = (settlementStatus: string) =>
       this.prisma.transaction.aggregate({ where: { farmerId: userId, settlementStatus }, _sum: { totalAmount: true, serviceFee: true } });
     const [activeListings, pendingOffers, awaitingPayment, inDelivery, completed, paidOut, payoutPending, held, ratings, recent, buyingActive, buyingDone, spent] = await Promise.all([
@@ -111,9 +111,9 @@ export class FarmerService {
         paidOut: net(paidOut), payoutPending: net(payoutPending), heldInEscrow: net(held),
         ratingAvg: ratings._avg.stars ? Math.round(ratings._avg.stars * 10) / 10 : null,
         ratingCount: ratings._count.stars,
-        recentSales: recent.map((r) => ({ id: r.id, crop: r.product.crop, amount: Math.round(r.totalAmount - r.serviceFee), date: r.createdAt, paidOut: r.settlementStatus === 'PAID_OUT' })),
+        recentSales: recent.map((r) => ({ id: r.id, crop: r.product.crop, amount: Math.round(Number(r.totalAmount) - Number(r.serviceFee)), date: r.createdAt, paidOut: r.settlementStatus === 'PAID_OUT' })),
       },
-      buying: { active: buyingActive, completed: buyingDone, totalSpent: Math.round(spent._sum.totalAmount ?? 0) },
+      buying: { active: buyingActive, completed: buyingDone, totalSpent: Math.round(Number(spent._sum.totalAmount ?? 0)) },
     };
   }
 

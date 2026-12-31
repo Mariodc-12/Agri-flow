@@ -121,7 +121,7 @@ export class PaymentsService {
     });
     const input = {
       reference,
-      amountNaira: deal.totalAmount,
+      amountNaira: Number(deal.totalAmount),
       email: buyer.email || `${buyer.id}@customers.agriflow.app`,
       name: buyer.name,
       phone: buyer.phone,
@@ -169,7 +169,7 @@ export class PaymentsService {
       return { status: 'PENDING', transactionId: payment.transactionId, kind: payment.kind };
     }
     if (!v.paid) return { status: 'PENDING', transactionId: payment.transactionId, kind: payment.kind };
-    if (v.currency !== 'NGN' || Math.abs(v.amountNaira - payment.amount) > 0.5) {
+    if (v.currency !== 'NGN' || Math.abs(v.amountNaira - Number(payment.amount)) > 0.5) {
       await this.prisma.payment.updateMany({
         where: { id: payment.id, status: 'INITIATED' },
         data: {
@@ -236,7 +236,7 @@ export class PaymentsService {
     }
     const crop = deal.product.crop;
     await Promise.allSettled([
-      this.notifications.create(deal.farmerId, `Payment of ${naira(deal.totalAmount)} for ${crop} is secured by AgriFlow. Deliver the goods to the buyer.`, 'PAYMENT_SECURED'),
+      this.notifications.create(deal.farmerId, `Payment of ${naira(Number(deal.totalAmount))} for ${crop} is secured by AgriFlow. Deliver the goods to the buyer.`, 'PAYMENT_SECURED'),
       this.notifications.create(deal.buyerId, `Your payment for ${crop} is confirmed and held safely. Confirm delivery when you receive it.`, 'PAYMENT_CONFIRMED'),
       this.sms.sendSms(deal.farmer.phone, `AgriFlow: payment for ${crop} is secured. Please deliver to the buyer.`),
       this.sms.sendSms(deal.buyer.phone, `AgriFlow: your payment for ${crop} is confirmed and held until you confirm delivery.`),
@@ -320,7 +320,7 @@ export class PaymentsService {
         data: { transactionId, method: 'BANK_TRANSFER', reference, amount: deal.totalAmount, status: 'PENDING_REVIEW', senderName: name, receiptUrl },
       });
     });
-    await this.notifyAdmins(`Bank transfer ${reference} of ${naira(deal.totalAmount)} for ${deal.product.crop} is waiting for confirmation.`, 'BANK_TRANSFER_PENDING');
+    await this.notifyAdmins(`Bank transfer ${reference} of ${naira(Number(deal.totalAmount))} for ${deal.product.crop} is waiting for confirmation.`, 'BANK_TRANSFER_PENDING');
     return { reference, amount: deal.totalAmount, bank };
   }
 
@@ -476,7 +476,7 @@ export class PaymentsService {
     });
     if (claimed.count !== 1) throw new BadRequestException('This was already marked as sent.');
     await this.audit(adminId, payout ? 'PAYOUT_SENT' : 'REFUND_SENT', 'Transaction', transactionId, { reference: ref });
-    const amount = payout ? deal.totalAmount - deal.serviceFee : deal.totalAmount;
+    const amount = payout ? Number(deal.totalAmount) - Number(deal.serviceFee) : Number(deal.totalAmount);
     await this.notifications.create(
       payout ? deal.farmerId : deal.buyerId,
       payout ? `${naira(amount)} for ${deal.product.crop} has been sent to your bank account.` : `Your refund of ${naira(amount)} for ${deal.product.crop} has been sent.`,
@@ -492,8 +492,8 @@ export class PaymentsService {
     return { provider: payoutProvider(), auto: autoPayoutEnabled(), limit: autoPayoutLimit() };
   }
 
-  private payoutAmount(d: { totalAmount: number; serviceFee: number }) {
-    return Math.round((d.totalAmount - d.serviceFee) * 100) / 100;
+  private payoutAmount(d: { totalAmount: unknown; serviceFee: unknown }) {
+    return Math.round((Number(d.totalAmount) - Number(d.serviceFee)) * 100) / 100;
   }
 
   /**
@@ -705,7 +705,7 @@ export class PaymentsService {
       data: { settlementStatus: 'REFUNDED', settlementReference: `${payment.method} refund of ${payment.reference}`, settledAt: new Date() },
     });
     await this.audit(adminId, 'REFUND_SENT', 'Transaction', transactionId, { automatic: true, payment: payment.reference });
-    await this.notifications.create(deal.buyerId, `Your refund of ${naira(payment.amount)} for ${deal.product.crop} was sent to your card. It can take a few days to show.`, 'REFUND_SENT');
+    await this.notifications.create(deal.buyerId, `Your refund of ${naira(Number(payment.amount))} for ${deal.product.crop} was sent to your card. It can take a few days to show.`, 'REFUND_SENT');
     return { status: 'REFUNDED' };
   }
 
@@ -779,7 +779,7 @@ export class PaymentsService {
       settlementReference: d.settlementReference,
       settlementNote: d.settlementNote,
       canAuto: d.settlementStatus.startsWith('REFUND') || d.settlementStatus === 'REFUNDED' ? true : payoutProvider() !== null,
-      amount: d.settlementStatus.startsWith('REFUND') || d.settlementStatus === 'REFUNDED' ? d.totalAmount : d.totalAmount - d.serviceFee,
+      amount: d.settlementStatus.startsWith('REFUND') || d.settlementStatus === 'REFUNDED' ? Number(d.totalAmount) : Number(d.totalAmount) - Number(d.serviceFee),
       serviceFee: d.serviceFee,
       farmer: d.farmer,
       buyer: d.buyer,
