@@ -7,11 +7,11 @@ import { Pool } from 'pg';
 export class PrismaService extends PrismaClient implements OnModuleInit {
   [x: string]: any;
   constructor() {
+    const url = process.env.DATABASE_URL;
     const pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
-      ssl: {
-        rejectUnauthorized: false,
-      },
+      connectionString: url,
+      // A database on this machine (tests, CI) has no TLS; hosted ones do.
+      ssl: /@(localhost|127\.0\.0\.1)[:/]/.test(url ?? '') ? false : { rejectUnauthorized: false },
       max: 10,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 10000,

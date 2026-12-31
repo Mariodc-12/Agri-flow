@@ -17,6 +17,8 @@ function make(over: any = {}) {
     farmer: { findUnique: jest.fn().mockResolvedValue({ name: 'Renter' }), findMany: jest.fn().mockResolvedValue([]) },
     ...over,
   };
+  prisma.$queryRaw = jest.fn().mockResolvedValue([]);
+  prisma.$transaction = jest.fn((fn: any) => fn(prisma));
   const notifications: any = { create: jest.fn().mockResolvedValue({}) };
   return { svc: new BookingsService(prisma, notifications), prisma, notifications };
 }

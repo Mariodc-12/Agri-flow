@@ -415,10 +415,10 @@ export class AdminService {
       throw new ForbiddenException('Only available listings can be removed. Deals already in progress are preserved.');
     }
     const updated = await this.prisma.$transaction(async (tx) => {
-      const listing = await tx.product.update({
-        where: { id: productId },
-        data: { status: 'REMOVED' },
-      });
+      const claimed = await tx.product.updateMany({ where: { id: productId, status: 'AVAILABLE' }, data: { status: 'REMOVED' } });
+      if (claimed.count !== 1) throw new ForbiddenException('This listing just changed. Refresh and try again.');
+      await tx.transaction.updateMany({ where: { productId, status: 'PENDING' }, data: { status: 'REJECTED' } });
+      const listing = await tx.product.findUnique({ where: { id: productId } });
       await tx.adminAuditLog.create({
         data: {
           adminId, action: 'LISTING_REMOVED', entity: 'Product', entityId: productId,
