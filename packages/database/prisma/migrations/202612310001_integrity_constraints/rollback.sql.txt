@@ -1,0 +1,6 @@
+-- Manual undo (not run automatically). Drop what you need:
+-- ALTER TABLE "EquipmentBooking" DROP CONSTRAINT "EquipmentBooking_no_double_booking";
+-- DROP INDEX "Transaction_one_open_deal_per_product", "Farmer_kycNinHash_live_key";
+-- DROP INDEX "Product_status_createdAt_idx", "Product_farmerId_idx", "Transaction_farmerId_idx", "Transaction_buyerId_idx", "Transaction_productId_status_idx", "Transaction_status_paymentDueAt_idx", "Transaction_settlementStatus_idx", "Notification_farmerId_createdAt_idx";
+-- Foreign keys: ALTER TABLE "<Table>" DROP CONSTRAINT "<Table>_<column>_fkey";   Checks: DROP CONSTRAINT by name above.
+-- Nullability: ALTER TABLE "Product" ALTER COLUMN "images" DROP NOT NULL; (same for Transaction.disputeImages)
