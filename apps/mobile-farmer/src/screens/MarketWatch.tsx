@@ -1,3 +1,4 @@
+import { optimizeImage } from '../lib/image';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import { distanceKm, getPin, kmLabel, Pin } from '../lib/location';
@@ -96,7 +97,7 @@ function ListingImage({ uri, crop }: { uri?: string; crop: string }) {
 
   return (
     <Image
-      source={{ uri }}
+      source={{ uri: optimizeImage(uri, 900) }}
       style={styles.cardImage}
       resizeMode="contain"
       onError={() => setFailed(true)}

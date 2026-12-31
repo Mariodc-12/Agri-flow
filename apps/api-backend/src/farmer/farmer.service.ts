@@ -1,5 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { createHash, randomUUID } from 'crypto';
+import { deleteImages } from '../payments/cloudinary';
 import { encryptIdNumber, hashIdNumber, idLast4, kycEncryptionConfigured } from '../auth/kyc-crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService, toPublicFarmer } from '../auth/auth.service';
@@ -319,6 +321,78 @@ export class FarmerService {
   unverify(adminId: string, farmerId: string) {
     return this.setStatus(adminId, farmerId, 'UNVERIFIED');
   }
+  /**
+   * Self-service account deletion (required by app stores and privacy law). Needs the password.
+   * Refused while money or a rental is still in flight. Deal records must be kept for accounting,
+   * so the account is anonymised: personal details, ID data, bank details, photos and listings go;
+   * the other party's deal history stays but shows "Deleted user".
+   */
+  async deleteOwnAccount(userId: string, password: unknown) {
+    const me = await this.prisma.farmer.findUnique({ where: { id: userId } });
+    if (!me) throw new NotFoundException('Account not found.');
+    if (me.isAdmin) throw new ForbiddenException('Administrator accounts cannot be deleted here.');
+    const pw = String(password ?? '');
+    if (!me.passwordHash || !pw || !(await bcrypt.compare(pw, me.passwordHash))) {
+      throw new ForbiddenException('Your password is not correct.');
+    }
+    const mine = [{ farmerId: userId }, { buyerId: userId }];
+    const moneyBusy = ['PAYOUT_PENDING', 'PAYOUT_PROCESSING', 'PAYOUT_FAILED', 'REFUND_PENDING', 'REFUND_PROCESSING'];
+    const openDeals = await this.prisma.transaction.count({
+      where: {
+        OR: mine,
+        AND: [{ OR: [
+          { status: { notIn: ['COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED'] } },
+          { settlementStatus: { in: moneyBusy } },
+          { disputeStatus: 'OPEN' },
+        ] }],
+      },
+    });
+    const openRentals = await this.prisma.equipmentBooking.count({
+      where: {
+        OR: [{ renterId: userId }, { ownerId: userId }],
+        AND: [{ OR: [
+          { status: { in: ['REQUESTED', 'APPROVED'] }, endDate: { gte: new Date() } },
+          { settlementStatus: { in: moneyBusy } },
+          { disputeStatus: 'OPEN' },
+          { paymentStatus: 'PENDING_CONFIRMATION' },
+        ] }],
+      },
+    });
+    if (openDeals > 0 || openRentals > 0) {
+      throw new BadRequestException('You still have a deal or rental in progress, or a payout or refund being processed. Finish or cancel it first, then delete your account.');
+    }
+    const [products, machines] = await Promise.all([
+      this.prisma.product.findMany({ where: { farmerId: userId }, select: { images: true } }),
+      this.prisma.equipment.findMany({ where: { ownerId: userId }, select: { images: true } }),
+    ]);
+    const photos = [me.avatarUrl, ...products.flatMap((x) => x.images), ...machines.flatMap((x) => x.images)];
+    await this.prisma.$transaction(async (tx) => {
+      await tx.notification.deleteMany({ where: { farmerId: userId } });
+      await tx.passwordResetToken.deleteMany({ where: { farmerId: userId } });
+      await tx.phoneVerification.deleteMany({ where: { phone: me.phone } });
+      await tx.priceAlert.deleteMany({ where: { userId } });
+      await tx.buyRequest.updateMany({ where: { buyerId: userId, status: 'OPEN' }, data: { status: 'CLOSED' } });
+      await tx.product.updateMany({ where: { farmerId: userId }, data: { status: 'REMOVED', images: [] } });
+      await tx.equipment.updateMany({ where: { ownerId: userId }, data: { availability: 'UNAVAILABLE', images: [] } });
+      await tx.farmer.update({
+        where: { id: userId },
+        data: {
+          name: 'Deleted user', phone: 'deleted-' + userId, location: '', email: null, username: null,
+          bankName: null, bankAccountNumber: null, bankAccountName: null, passwordHash: null,
+          kycStatus: 'UNVERIFIED', kycIdType: null, kycNin: null, kycNinLast4: null, kycNinHash: null,
+          kycIdUrl: null, kycIdPublicId: null, kycNote: null, avatarUrl: null, phoneVerifiedAt: null,
+          isSuspended: true, suspendedAt: new Date(), suspensionReason: 'Account deleted by the user',
+          tokenVersion: { increment: 1 },
+        },
+      });
+      await tx.adminAuditLog.create({
+        data: { adminId: userId, action: 'ACCOUNT_SELF_DELETED', entity: 'Farmer', entityId: userId, metadata: {} },
+      });
+    });
+    void deleteImages(photos);
+    return { deleted: true };
+  }
+
   /** Admin vouches for a farmer without an ID submission (e.g. known in person). Reason is mandatory and audited. */
   async manualVerify(adminId: string, farmerId: string, reason?: string) {
     await this.auth.requireAdmin(adminId);

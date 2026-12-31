@@ -21,6 +21,17 @@ export function coarsePin(lat: unknown, lng: unknown): { lat?: number; lng?: num
   return { lat: Math.round(a * 100) / 100, lng: Math.round(b * 100) / 100 };
 }
 
+/** Listing pages: default and hard cap keep one request from loading the whole table. */
+const MAX_PAGE = 300;
+function pageSize(v: unknown) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_PAGE) : MAX_PAGE;
+}
+function pageOffset(v: unknown) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 100000) : 0;
+}
+
 @Injectable()
 export class ProductService {
   constructor(
@@ -79,10 +90,12 @@ export class ProductService {
     return map;
   }
 
-  async findAll() {
+  async findAll(limit?: unknown, offset?: unknown) {
     await this.expiry.sweepIfStale();
     const products = await this.prisma.product.findMany({
       where: { status: 'AVAILABLE' },
+      take: pageSize(limit),
+      skip: pageOffset(offset),
       include: {
         farmer: { select: { name: true, phone: true, location: true } },
       },
@@ -149,9 +162,11 @@ export class ProductService {
     });
   }
 
-  async findAllEquipment() {
+  async findAllEquipment(limit?: unknown, offset?: unknown) {
     const items = await this.prisma.equipment.findMany({
       where: { availability: 'AVAILABLE' },
+      take: pageSize(limit),
+      skip: pageOffset(offset),
       include: { owner: { select: { name: true, phone: true, location: true } } },
       orderBy: { createdAt: 'desc' },
     });

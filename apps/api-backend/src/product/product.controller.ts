@@ -18,8 +18,8 @@ export class ProductController {
 
   // 2. Fetch all available crops for the Marketplace
   @Get()
-  async getAllProducts() {
-    return this.productService.findAll();
+  async getAllProducts(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.productService.findAll(limit, offset);
   }
 
   // 3. Get products listed by a specific farmer

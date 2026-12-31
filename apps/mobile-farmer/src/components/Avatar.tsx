@@ -1,3 +1,4 @@
+import { optimizeImage } from '../lib/image';
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
@@ -30,7 +31,7 @@ export default function Avatar({ name, uri, size = 88, color = '#236B4C', verifi
 
   const face = uri && !failed ? (
     <Image
-      source={{ uri }}
+      source={{ uri: optimizeImage(uri, Math.max(160, size * 2)) }}
       style={[styles.base, box, { backgroundColor: color }]}
       onError={() => setFailed(true)}
       accessibilityLabel={name ? `${name}'s profile picture` : 'Profile picture'}

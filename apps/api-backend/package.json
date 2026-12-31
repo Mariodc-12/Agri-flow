@@ -10,7 +10,8 @@
     "start": "node dist/apps/api-backend/src/main",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/apps/api-backend/src/main",
-    "test": "jest --runInBand"
+    "test": "jest --runInBand",
+    "test:e2e": "jest --config ./test/jest-e2e.json --runInBand"
   },
   "dependencies": {
     "@agriflow/database": "*",
@@ -24,6 +25,7 @@
     "@prisma/client": "latest",
     "@sentry/node": "^11.29.0",
     "bcryptjs": "^3.0.3",
+    "helmet": "^8.3.1",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.20.0",
     "reflect-metadata": "^0.2.2",

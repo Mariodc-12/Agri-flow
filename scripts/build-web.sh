@@ -20,7 +20,15 @@ tags = ('<link rel="icon" type="image/png" href="/favicon.png">'
         '<link rel="manifest" href="/manifest.json">'
         '<meta name="theme-color" content="#DFF7E7">'
         '<meta name="apple-mobile-web-app-capable" content="yes">'
-        '<meta name="apple-mobile-web-app-title" content="AgriFlow">')
+        '<meta name="apple-mobile-web-app-title" content="AgriFlow">'
+        '<meta name="description" content="AgriFlow connects Nigerian farmers directly with buyers. Buy and sell farm produce and rent equipment with safe escrow payments.">'
+        '<meta property="og:type" content="website">'
+        '<meta property="og:site_name" content="AgriFlow">'
+        '<meta property="og:title" content="AgriFlow - Farm produce, direct from the farmer">'
+        '<meta property="og:description" content="Buy and sell farm produce and rent equipment with safe escrow payments.">'
+        '<meta property="og:image" content="/icon-512.png">'
+        '<meta name="twitter:card" content="summary">')
+s = re.sub(r'<title>.*?</title>', '<title>AgriFlow - Farm produce, direct from the farmer</title>', s, count=1, flags=re.S)
 s = s.replace('</head>', tags + '</head>', 1)
 open(p, 'w').write(s)
 PY

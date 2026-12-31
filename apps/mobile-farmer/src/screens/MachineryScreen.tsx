@@ -1,3 +1,4 @@
+import { optimizeImage } from '../lib/image';
 import React, { useEffect, useMemo, useState } from 'react';
 // Tractor photo: Sasu photography, Wikimedia Commons, CC BY-SA 4.0.
 import { useT } from '../i18n';
@@ -209,7 +210,7 @@ export default function MachineryScreen({ user, onOpenBookings }: MachineryScree
           visibleEquipment.map((item) => (
             <View key={item.id} style={styles.equipmentCard}>
               {Array.isArray(item.images) && item.images[0] ? (
-                <Image source={{ uri: item.images[0] }} style={styles.equipmentImage} resizeMode="contain" />
+                <Image source={{ uri: optimizeImage(item.images[0], 900) }} style={styles.equipmentImage} resizeMode="contain" />
               ) : (
                 <View style={styles.equipmentImageFallback}><Text style={styles.equipmentImageMark}>AF</Text></View>
               )}

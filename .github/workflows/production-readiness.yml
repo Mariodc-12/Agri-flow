@@ -43,6 +43,13 @@ jobs:
         run: npm run build --workspace=api-backend
       - name: Test API
         run: npm test --workspace=api-backend -- --passWithNoTests
+      - name: End-to-end tests (guards, health, security headers)
+        run: npm run test:e2e --workspace=api-backend
+        env:
+          JWT_SECRET: ci-only-secret-0123456789abcdef
+      - name: Dependency scan (production dependencies)
+        run: npm audit --omit=dev --audit-level=critical
+        continue-on-error: true
       - name: Build admin portal
         run: npm run build --workspace=agriflow-admin
       - name: Type-check mobile app
