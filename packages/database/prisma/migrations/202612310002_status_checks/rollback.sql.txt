@@ -1,0 +1,4 @@
+ALTER TABLE "Product" DROP CONSTRAINT "Product_status_valid";
+ALTER TABLE "Transaction" DROP CONSTRAINT "Transaction_settlementStatus_valid";
+ALTER TABLE "Transaction" DROP CONSTRAINT "Transaction_disputeStatus_valid";
+ALTER TABLE "Farmer" DROP CONSTRAINT "Farmer_kycStatus_valid";
