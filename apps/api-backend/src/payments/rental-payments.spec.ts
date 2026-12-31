@@ -108,7 +108,10 @@ describe('booking approval and cancellation with online payment', () => {
       equipmentBooking: { findUnique: jest.fn().mockResolvedValue(b), findMany: jest.fn().mockResolvedValue([]), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       equipment: { findUnique: jest.fn().mockResolvedValue({ name: 'Tractor' }) },
       farmer: { findUnique: jest.fn().mockResolvedValue(ownerBank), findMany: jest.fn().mockResolvedValue([{ id: 'admin1' }]) },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
+    // approve() now runs inside a transaction that locks the equipment row; the mock runs it on the same fake client.
+    prisma.$transaction = jest.fn((fn: any) => fn(prisma));
     const notifications: any = { create: jest.fn().mockResolvedValue({}) };
     return { svc: new BookingsService(prisma, notifications), prisma, notifications };
   }
