@@ -20,7 +20,7 @@ model Product {
   crop         String
   quantity     Float
   unit         String
-  price        Float
+  price        Decimal @db.Decimal(14, 2)
   description  String?
   location     String
   status       String        @default("AVAILABLE")
@@ -39,8 +39,8 @@ model Product {
 
 model Transaction {
   id          String   @id @default(uuid())
-  totalAmount Float
-  serviceFee  Float
+  totalAmount Decimal @db.Decimal(14, 2)
+  serviceFee  Decimal @db.Decimal(14, 2)
   status      String   @default("LOCKED")
   paymentStatus String @default("UNPAID")
   paymentReference String? @unique
@@ -84,7 +84,7 @@ model Payment {
   transactionId String
   method        String
   reference     String    @unique
-  amount        Float
+  amount        Decimal @db.Decimal(14, 2)
   status        String    @default("INITIATED")
   senderName    String?
   providerRef   String?
@@ -128,7 +128,7 @@ model MarketPrice {
   id        String   @id @default(uuid())
   crop      String
   location  String
-  price     Float
+  price     Decimal @db.Decimal(14, 2)
   unit      String
   updatedAt DateTime @updatedAt
 
@@ -225,7 +225,7 @@ model Equipment {
   name        String
   type        String
   description String?
-  rentalRate  Float
+  rentalRate  Decimal @db.Decimal(14, 2)
   rateUnit    String
   location    String
   availability String  @default("AVAILABLE")
@@ -247,7 +247,7 @@ model EquipmentBooking {
   startDate   DateTime
   endDate     DateTime
   units       Int
-  totalAmount Float
+  totalAmount Decimal @db.Decimal(14, 2)
   status      String   @default("REQUESTED")
   note        String?
   ownerNote   String?
@@ -258,7 +258,7 @@ model EquipmentBooking {
   paymentPaidAt       DateTime?
   paymentMethod       String?
   paymentReference    String?
-  serviceFee          Float     @default(0)
+  serviceFee          Decimal     @default(0) @db.Decimal(14, 2)
   settlementStatus    String    @default("NONE")
   settlementReference String?
   settlementNote      String?
@@ -309,7 +309,7 @@ model PriceAlert {
   userId          String
   crop            String
   direction       String
-  target          Float
+  target          Decimal @db.Decimal(14, 2)
   active          Boolean   @default(true)
   lastTriggeredAt DateTime?
   createdAt       DateTime  @default(now())
@@ -325,7 +325,7 @@ model BuyRequest {
   crop      String
   quantity  Float
   unit      String
-  maxPrice  Float?
+  maxPrice  Decimal? @db.Decimal(14, 2)
   location  String
   note      String?
   status    String            @default("OPEN")
@@ -342,7 +342,7 @@ model BuyRequestReply {
   id        String     @id @default(uuid())
   requestId String
   farmerId  String
-  price     Float
+  price     Decimal @db.Decimal(14, 2)
   message   String?
   productId String?
   createdAt DateTime   @default(now())
