@@ -12,6 +12,7 @@ model Buyer {
   phone        String        @unique
   createdAt    DateTime      @default(now())
   transactions Transaction[]
+  ratings      Rating[]
 }
 
 model Product {
@@ -30,6 +31,10 @@ model Product {
   farmerId     String
   farmer       Farmer        @relation(fields: [farmerId], references: [id])
   transactions Transaction[]
+  replies      BuyRequestReply[]
+  
+  @@index([status, createdAt])
+  @@index([farmerId])
 }
 
 model Transaction {
@@ -65,6 +70,14 @@ model Transaction {
   buyer       Buyer    @relation(fields: [buyerId], references: [id])
   farmer      Farmer   @relation(fields: [farmerId], references: [id])
   product     Product  @relation(fields: [productId], references: [id])
+  rating       Rating?
+  messages     DealMessage[]
+  
+  @@index([farmerId])
+  @@index([buyerId])
+  @@index([productId, status])
+  @@index([status, paymentDueAt])
+  @@index([settlementStatus])
 }
 model Payment {
   id            String    @id @default(uuid())
@@ -93,6 +106,8 @@ model DealMessage {
   createdAt     DateTime @default(now())
 
   @@index([transactionId, createdAt])
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  sender Farmer @relation(fields: [senderId], references: [id])
 }
 model SupportTicket {
   id         String    @id @default(uuid())
@@ -107,6 +122,7 @@ model SupportTicket {
   resolvedAt DateTime?
 
   @@index([status, createdAt])
+  user Farmer? @relation(fields: [userId], references: [id])
 }
 model MarketPrice {
   id        String   @id @default(uuid())
@@ -155,6 +171,15 @@ model Farmer {
     notifications Notification[]
 
   @@index([kycNinHash])
+  ratings        Rating[]
+  messages       DealMessage[]
+  rentals        EquipmentBooking[] @relation("renter")
+  rentalsOwned   EquipmentBooking[] @relation("owner")
+  buyRequests    BuyRequest[]
+  requestReplies BuyRequestReply[]
+  priceAlerts    PriceAlert[]
+  resetTokens    PasswordResetToken[]
+  supportTickets SupportTicket[]
 }
 model PhoneVerification {
   id        String    @id @default(uuid())
@@ -178,6 +203,9 @@ model Rating {
   createdAt     DateTime @default(now())
 
   @@index([farmerId])
+  transaction Transaction @relation(fields: [transactionId], references: [id])
+  farmer Farmer @relation(fields: [farmerId], references: [id])
+  buyer Buyer @relation(fields: [buyerId], references: [id])
 }
 
 model Notification {
@@ -188,6 +216,8 @@ model Notification {
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
   farmer    Farmer   @relation(fields: [farmerId], references: [id])
+  
+  @@index([farmerId, createdAt])
 }
 
 model Equipment {
@@ -206,6 +236,7 @@ model Equipment {
 
   @@index([type, availability])
   @@index([location])
+  bookings    EquipmentBooking[]
 }
 
 model EquipmentBooking {
@@ -243,6 +274,9 @@ model EquipmentBooking {
   @@index([equipmentId, status])
   @@index([renterId])
   @@index([ownerId, status])
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+  renter Farmer @relation("renter", fields: [renterId], references: [id])
+  owner Farmer @relation("owner", fields: [ownerId], references: [id])
 }
 
 model AdminAuditLog {
@@ -267,6 +301,7 @@ model PasswordResetToken {
   createdAt DateTime @default(now())
 
   @@index([farmerId, expiresAt])
+  farmer Farmer @relation(fields: [farmerId], references: [id])
 }
 
 model PriceAlert {
@@ -281,6 +316,7 @@ model PriceAlert {
 
   @@index([crop, active])
   @@index([userId])
+  user Farmer @relation(fields: [userId], references: [id])
 }
 
 model BuyRequest {
@@ -299,6 +335,7 @@ model BuyRequest {
 
   @@index([status, createdAt])
   @@index([buyerId])
+  buyer Farmer @relation(fields: [buyerId], references: [id])
 }
 
 model BuyRequestReply {
@@ -312,4 +349,21 @@ model BuyRequestReply {
   request   BuyRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
 
   @@unique([requestId, farmerId])
+  farmer Farmer @relation(fields: [farmerId], references: [id])
+  product Product? @relation(fields: [productId], references: [id])
 }
+
+/// Written by database triggers on status changes; the app does not write it.
+model StatusHistory {
+  id         Int      @id @default(autoincrement())
+  entity     String
+  entityId   String
+  fromStatus String?
+  toStatus   String
+  changedAt  DateTime @default(dbgenerated("(now() AT TIME ZONE 'utc'::text)"))
+
+  @@index([entity, entityId])
+}
+
+// The database also has CHECK constraints, partial unique indexes, an overlap exclusion constraint
+// and triggers that Prisma cannot describe. See migrations/202612310001_integrity_guardrails.
