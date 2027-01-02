@@ -117,7 +117,6 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
   const [unreadCount, setUnreadCount] = useState(0);
   const [sortBy, setSortBy] = useState<'newest' | 'low' | 'high' | 'near'>('newest');
   const [here, setHere] = useState<Pin | null>(null);
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
   const [offerFor, setOfferFor] = useState<{ id: string; crop: string; price: number } | null>(null);
@@ -178,8 +177,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
       const matchesSearch =
         !query || crop.includes(query) || location.includes(query);
       return (
-        matchesCategory && matchesSearch && price >= min && price <= max &&
-        (!verifiedOnly || item.farmer?.verified === true)
+        matchesCategory && matchesSearch && price >= min && price <= max
       );
     });
     if (sortBy === 'near' && here) {
@@ -189,7 +187,7 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
     if (sortBy === 'low') return [...list].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
     if (sortBy === 'high') return [...list].sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
     return list;
-  }, [products, searchQuery, selectedCategory, sortBy, verifiedOnly, minPrice, maxPrice, here]);
+  }, [products, searchQuery, selectedCategory, sortBy, minPrice, maxPrice, here]);
 
   const chooseNear = async () => {
     if (sortBy === 'near') return setSortBy('newest');
@@ -453,15 +451,12 @@ export default function MarketWatch({ user, onViewPrices, onOpenRequests, onOpen
                     <Text style={styles.filterChipText}>📢 {t('Buyer requests')}</Text>
                   </TouchableOpacity>
                 )}
-                <TouchableOpacity style={[styles.filterChip, verifiedOnly && styles.filterChipOn]} onPress={() => setVerifiedOnly((v) => !v)} accessibilityRole="button" accessibilityState={{ selected: verifiedOnly }}>
-                  <Text style={[styles.filterChipText, verifiedOnly && styles.filterChipTextOn]}>★ {t('Verified only')}</Text>
-                </TouchableOpacity>
               </View>
               <View style={styles.filterRow}>
                 <TextInput style={styles.priceInput} placeholder="Min ₦" placeholderTextColor={COLORS.muted} keyboardType="numeric" value={minPrice} onChangeText={setMinPrice} accessibilityLabel="Minimum price" />
                 <TextInput style={styles.priceInput} placeholder="Max ₦" placeholderTextColor={COLORS.muted} keyboardType="numeric" value={maxPrice} onChangeText={setMaxPrice} accessibilityLabel="Maximum price" />
-                {(minPrice || maxPrice || verifiedOnly || sortBy !== 'newest') ? (
-                  <TouchableOpacity onPress={() => { setMinPrice(''); setMaxPrice(''); setVerifiedOnly(false); setSortBy('newest'); }}>
+                {(minPrice || maxPrice || sortBy !== 'newest') ? (
+                  <TouchableOpacity onPress={() => { setMinPrice(''); setMaxPrice(''); setSortBy('newest'); }}>
                     <Text style={styles.filterReset}>{t('Reset')}</Text>
                   </TouchableOpacity>
                 ) : null}
